@@ -39,7 +39,7 @@ export const differenceAfter = new Set([
 ]);
 
 /** Words between a bracket and a metric value already given: (about 1,385 kilometers) */
-export const approximateWords = new Set(['about', 'approx', 'approximately', 'around', 'ca', 'c', 'circa', 'roughly', 'nearly', 'some', 'over', 'under']);
+export const approximateWords = new Set(['or', 'about', 'approx', 'approximately', 'around', 'ca', 'c', 'circa', 'roughly', 'nearly', 'some', 'over', 'under']);
 
 /** Metric units, as written after a number the page already gives: (0.79 m), (48km/h), (100 Celsius) */
 export const metricWords = new Set([

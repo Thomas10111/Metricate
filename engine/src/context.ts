@@ -79,7 +79,16 @@ const metricAlreadyGiven: Rule = {
         for (let rest = 0; rest < 6 && continuesExpression(tokens[k]); rest++) {
             k++;
         }
-        if (tokens[k]?.kind === 'open') {
+        // footnote marks and unit abbreviations between: 14,406 ft[b] (4,391 m), cubic miles (mi³) (… cubic kilometers)
+        for (let aside = skipAside(tokens, k); aside !== null; aside = skipAside(tokens, k)) {
+            k = aside;
+        }
+        // a bracket, or “or”: (mi³), or 1,386 million cubic kilometers
+        const opens = tokens[k]?.kind === 'open';
+        if (tokens[k]?.text === ',' && lower(tokens[k + 1]) === 'or') {
+            k++;
+        }
+        if (opens || lower(tokens[k]) === 'or') {
             k++;
             while (approximateWords.has(lower(tokens[k])) || ['~', '≈', '.'].includes(tokens[k]?.text ?? '')) {
                 k++;
@@ -108,11 +117,11 @@ function continuesExpression(t: Token | undefined): boolean {
     return t !== undefined && (t.kind === 'number' || t.unit !== undefined || t.kind === 'quote');
 }
 
-/** After a number in a bracket: more numbers of a range or size (1 to 1.5 m, 0.6 x 1.2 m), then the index of the unit */
+/** After a number in a bracket: more numbers of a range or size (1 to 1.5 m, 0.6 x 1.2 m, 4.0 by 1.5 m), then the index of the unit */
 function skipMetricNumbers(tokens: Token[], k: number): number {
     let j = k + 1;
     while ((tokens[j]?.kind === 'dash' || tokens[j]?.kind === 'times' || tokens[j]?.kind === 'slash'
-        || (tokens[j]?.kind === 'keyword' && ['to', 'x', 'and'].includes(tokens[j]!.keyword!))) && tokens[j + 1]?.kind === 'number') {
+        || (tokens[j]?.kind === 'keyword' && ['to', 'x', 'and', 'by'].includes(tokens[j]!.keyword!))) && tokens[j + 1]?.kind === 'number') {
         j += 2;
     }
     return j;
@@ -120,14 +129,45 @@ function skipMetricNumbers(tokens: Token[], k: number): number {
 
 /** A metric unit starts at token k: m, km, kg, °C, 100 Celsius, km/h */
 function isMetricUnitAt(tokens: Token[], k: number): boolean {
-    const t = tokens[k];
+    let j = k;
+    if (isHyphen(tokens[j]) && glued(tokens[j])) {
+        j++; // 2,000-metre
+    }
+    if (tokens[j]?.kind === 'keyword' && (tokens[j]!.keyword === 'square' || tokens[j]!.keyword === 'cubic')) {
+        j++; // three million cubic meters
+    }
+    const t = tokens[j];
     if (t === undefined) {
         return false;
     }
-    if (t.kind === 'punctuation' && '°º'.includes(t.text) && tokens[k + 1]?.text === 'C') {
+    if (t.kind === 'punctuation' && '°º'.includes(t.text) && tokens[j + 1]?.text === 'C') {
         return true; // °C
     }
+    if (/^deg(?:rees?)?$/i.test(t.text) && /^(?:C|celsius)$/i.test(tokens[j + 1]?.text ?? '')) {
+        return true; // 175 degrees C
+    }
+    if (t.text === 'C') {
+        return true; // (175 C): only checked right after a number given as the metric value
+    }
     return isWord(t) && metricWords.has(lower(t));
+}
+
+/** A footnote mark [b] or [31], or a bracket without a number such as (mi³): returns the index after it, or null */
+function skipAside(tokens: Token[], k: number): number | null {
+    const open = tokens[k];
+    if (open?.kind !== 'open') {
+        return null;
+    }
+    for (let j = k + 1; j <= k + 4 && j < tokens.length; j++) {
+        const t = tokens[j]!;
+        if (t.kind === 'close') {
+            const inside = tokens.slice(k + 1, j);
+            const footnote = open.text === '[' && glued(open);
+            const abbreviation = open.text === '(' && inside.length > 0 && inside.every(x => x.kind === 'unit' || (x.kind === 'word' && x.unit !== undefined));
+            return footnote || abbreviation ? j + 1 : null;
+        }
+    }
+    return null;
 }
 
 /** by up to 15°F, in 25°F increments, a rise of 5°F: a temperature difference, converted without the 32 °F offset */
