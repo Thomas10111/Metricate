@@ -5,6 +5,8 @@
 // → convert → format and place. Each stage gets its own module as it is built.
 
 import type { Conversion, Insertion, Options, Quantity } from './types.ts';
+import { parseQuantities, selectQuantities } from './parser.ts';
+import { tokenize } from './tokenizer.ts';
 
 export type * from './types.ts';
 
@@ -13,9 +15,9 @@ export const defaultOptions: Options = {
     rounding: true,
 };
 
-/** Find the quantities in a block of text (not implemented yet) */
-export function findQuantities(_text: string, _options: Options = defaultOptions): Quantity[] {
-    return [];
+/** Find the quantities in a block of text. Context rules are not applied yet, so doubts are not resolved. */
+export function findQuantities(text: string, _options: Options = defaultOptions): Quantity[] {
+    return selectQuantities(parseQuantities(tokenize(text)));
 }
 
 /** Convert the quantities in a block of text: where each metric value goes and its numbers and unit (not implemented yet) */

@@ -87,7 +87,8 @@ export function tokenize(text: string): Token[] {
         wordPattern.lastIndex = i;
         const word = wordPattern.exec(scan);
         if (word !== null) {
-            push('word', i + word[0].length);
+            // “24"x18"”, “3x4”: an x glued to digits is the multiplication sign, not the start of a word
+            push('word', i + (/^[xX]\d/.test(word[0]) ? 1 : word[0].length));
             continue;
         }
         const kind = singleCharKinds.find(([chars]) => chars.includes(c))?.[1] ?? 'punctuation';

@@ -143,6 +143,8 @@ const unitsAndKeywords: [text: string, expected: string, note?: string][] = [
     ['14 to 16 miles, between 100 and 200 ft', '#14 kw:to #16 mile kw:between #100 kw:and #200 foot'],
     ['from 2007, up to 15°F, by 4 feet', 'kw:from #2007 kw:up kw:to #15 fahrenheit kw:by #4 foot'],
     ['3 x 4 ft, 12"W x 8"D', '#3 kw:x #4 foot #12 kw:x #8'],
+    ['24"x18" and 3x4 ft', '#24 kw:x #18 kw:and #3 kw:x #4 foot', 'an x glued to digits'],
+    ['Xbox 360', '#360'],
     // not units
     ['Xbox and the 1st floor', 'kw:and', 'x only as a whole word; ordinals are words'],
 ];

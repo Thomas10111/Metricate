@@ -97,14 +97,26 @@ export interface QuantityValue {
     span: Span;
 }
 
+/** What the parser could not settle about a quantity; the context rules check each with evidence */
+export type Doubt =
+    | 'possibleUnit' // a word that is only sometimes a unit: 3 in, 10 stone, 212 F
+    | 'quote'        // ' ’ " ” “ read as feet or inches: 6’ fence, 12" pizza
+    | 'joinedWord';  // the unit is joined to a word by a hyphen: 33-foot-wide, in-flight, lb-ft
+
 export interface Quantity {
     shape: Shape;
-    /** One value, or the ends of a range, the items of a list, the sides of a size */
+    /** One value, or the ends of a range, the items of a list, the sides of a size;
+     *  for feetAndInches and poundsAndOunces the value in unit, then the value in subunit */
     values: QuantityValue[];
     unit: UnitTerm[];
+    /** The smaller unit of feetAndInches (inch) and poundsAndOunces (ounce) */
+    subunit?: UnitId;
     dimension: Dimension;
     /** The whole expression in the block text; the metric value goes after span.end */
     span: Span;
+    /** Token indices of the expression, first and last (inclusive) */
+    tokens: { first: number, last: number };
+    doubts: Doubt[];
 }
 
 // ---- Back end ----

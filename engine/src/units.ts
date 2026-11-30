@@ -57,3 +57,22 @@ export const keywords: Record<string, Keyword> = {
 export const degreeWords = new Set(['degree', 'degrees', 'deg']);
 /** Degree signs before F: °F, ºF (the masculine ordinal º is often used as a degree sign) */
 export const degreeSigns = new Set(['°', 'º']);
+
+/** What each unit measures; compound units are built from these (dimensionOf in parser.ts) */
+export const unitDimensions: Record<UnitId, 'length' | 'mass' | 'volume' | 'area' | 'time' | 'temperature' | 'power' | 'fuelEconomy'> = {
+    inch: 'length', foot: 'length', yard: 'length', mile: 'length',
+    ounce: 'mass', pound: 'mass', stone: 'mass',
+    fluidOunce: 'volume', cup: 'volume', pint: 'volume', quart: 'volume', gallon: 'volume',
+    teaspoon: 'volume', tablespoon: 'volume',
+    acre: 'area',
+    fahrenheit: 'temperature',
+    hour: 'time', minute: 'time', second: 'time',
+    horsepower: 'power',
+    mph: 'length', // expanded to mile per hour before use
+    mpg: 'fuelEconomy',
+};
+
+/** Units that are short for a compound unit */
+export const compoundUnits: Partial<Record<UnitId, { unit: UnitId, power: number }[]>> = {
+    mph: [{ unit: 'mile', power: 1 }, { unit: 'hour', power: -1 }],
+};
