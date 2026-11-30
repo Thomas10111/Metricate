@@ -62,8 +62,10 @@ Quantity {
   resulting dimension picks the metric unit: volume gives L or m³, pressure
   kPa, speed km/h. Cubic miles, square yards or pounds per square inch need
   no entries of their own.
-- **Precision travels with the number.** Significant figures as written
-  decide the rounding: "about 1,000 ft" is rounded more than "1,000.5 ft".
+- **Precision travels with the number.** The significant figures as written
+  are kept with each value, so the formatter can show more digits when the
+  source has them ("1,000.5 ft"). They never reduce the precision below the
+  rounding rule (see Formatter).
 - **Temperature differences are their own dimension.** "up to 15 °F warmer"
   converts by 5/9 without the 32 offset.
 
@@ -141,6 +143,24 @@ same applies to ' ’ and " as feet and inches, and to number words such as
 - The metric unit is chosen from the dimension and the size of the value:
   mm, cm, m or km; g or kg; mL, L or m³; km³ for very large volumes.
 - Both ends of a range use the unit of the upper end: (1.36 to 2.27 kg).
+- **Rounding: at most 1 % error.** A written "3 inches" means 3 inches, not
+  anything from 2.5 to 3.5, so the shown value must stay close to the exact
+  one. Show at least 2 significant digits, at least as many as the source
+  has, and more until the shown value is within 1 % of the exact value:
+
+  | Imperial | Exact | Shown | Error |
+  | --- | --- | --- | --- |
+  | 3 in | 7.62 cm | 7.6 cm | 0.3 % |
+  | 6 in | 15.24 cm | 15.2 cm | 0.3 % (15 cm would be 1.6 %) |
+  | 12 in | 30.48 cm | 30.5 cm | 0.1 % |
+  | 100 yards | 91.44 m | 91 m | 0.5 % |
+  | 60 mph | 96.56 km/h | 97 km/h | 0.5 % |
+  | 5,000 ft | 1,524 m | 1,520 m | 0.3 % (1,500 m would be 1.6 %) |
+  | 1,000.5 ft | 304.95 m | 305.0 m | the source has 5 digits |
+
+- **Temperatures are rounded to whole degrees**, at most 0.5 °C off, because a
+  percentage makes no sense near 0 °C: 52 °F gives 11 °C. A temperature
+  difference uses the 1 % rule like any other value.
 - The value goes after the whole expression: after "33-foot-wide", inside a
   closing bracket or quotation mark, before a colon.
 - Inserted text carries a marker so that a later run, such as after the page
@@ -159,9 +179,14 @@ MutationObserver handles content added later.
 
 - **Cases** (`engine/test/cases/`): every case collected so far, as data:
   the text, where each metric value goes, its numbers and unit. Values are
-  compared in base units with 3.5 % tolerance, so rounding and unit choices
-  (cm or m) can change without breaking them. `numbers.test.ts` holds the
+  compared in base units, so unit choices (cm or m) can change without
+  breaking them. The tolerance is 3.5 % for now, because many real-page
+  values are the old converter's rounded numbers (up to 3 % off). Once the
+  converter works, these are replaced by exact values and the tolerance
+  drops to 1 %, matching the rounding rule. `numbers.test.ts` holds the
   number syntax for the tokenizer.
+- **Formatter tests** check the rounding rule digit for digit, with the
+  examples from the table under Formatter.
 - **Engine unit tests** (`engine/test/`, `npm test`): tokenizer, parser,
   context rules, converter and formatter each tested on their own, plus end
   to end cases from text to text.
