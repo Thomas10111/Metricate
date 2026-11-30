@@ -34,6 +34,7 @@ const cases: [text: string, expected: string[], note?: string][] = [
     // area, volume and compound units
     ['100 square feet', ['value(100 foot^2) "100 square feet"']],
     ['100 ft²', ['value(100 foot^2) "100 ft²"']],
+    ['10 sq in', ['value(10 inch^2) "10 sq in"'], 'sq before “in” is evidence for inches'],
     ['10 cu mi', ['value(10 mile^3) "10 cu mi"']],
     ['about 332,500,000 cubic miles of water', ['value(332500000 mile^3) "332,500,000 cubic miles"']],
     ['5 cubic pounds', [], 'no such dimension'],

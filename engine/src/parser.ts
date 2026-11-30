@@ -297,7 +297,8 @@ function readSimpleUnit(tokens: Token[], j: number, hyphenated: boolean): { term
         }
         power = t.power;
     }
-    return { terms: expand(t.unit, power), next: k + 1, possible: t.kind === 'word' };
+    // square or cubic before it is evidence for the unit: 10 sq in
+    return { terms: expand(t.unit, power), next: k + 1, possible: t.kind === 'word' && k === j };
 }
 
 /** ' ’ as feet and " ” “ '' as inches; always a doubt for the context rules */

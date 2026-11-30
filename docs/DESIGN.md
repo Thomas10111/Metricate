@@ -156,7 +156,7 @@ same applies to ' ’ and " as feet and inches, and to number words such as
   | 100 yards | 91.44 m | 91 m | 0.5 % |
   | 60 mph | 96.56 km/h | 97 km/h | 0.5 % |
   | 5,000 ft | 1,524 m | 1,520 m | 0.3 % (1,500 m would be 1.6 %) |
-  | 1,000.5 ft | 304.95 m | 305.0 m | the source has 5 digits |
+  | 1,000.5 ft | 304.9524 m | 304.95 m | the source has 5 digits |
 
 - **Temperatures are rounded to whole degrees**, at most 0.5 °C off, because a
   percentage makes no sense near 0 °C: 52 °F gives 11 °C. A temperature

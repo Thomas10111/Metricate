@@ -66,6 +66,7 @@ export type UnitId =
     | 'hour' | 'minute' | 'second'
     | 'horsepower'
     | 'mph'
+    | 'psi'
     | 'mpg';
 
 /** Words the parser rules use */
@@ -122,7 +123,9 @@ export interface Quantity {
 // ---- Back end ----
 
 export interface MetricValue {
-    /** Numbers in the metric unit, one per value of the quantity */
+    /** How the numbers are joined: one value, a range (to), a list (/), a size (×) */
+    shape: Shape;
+    /** Numbers in the metric unit, rounded, one per value of the quantity (one for feet and inches) */
     numbers: number[];
     /** The metric unit as shown: m, km, kg, L, m³, km/h, kPa, °C, L/100 km */
     unit: string;
@@ -144,6 +147,8 @@ export interface Insertion {
 export interface Options {
     /** Use imperial (UK) instead of US customary values for gallons, pints, cups and fluid ounces */
     imperial: boolean;
-    /** Round to about 3 % instead of 2 decimal places */
+    /** Round to at most 1 % error; when false, show 2 decimal places */
     rounding: boolean;
+    /** Convert teaspoons and tablespoons too; small cooking measures stay as they are by default */
+    spoons: boolean;
 }

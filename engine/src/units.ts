@@ -21,6 +21,7 @@ export const unitWords: Record<string, UnitId> = {
     fahrenheit: 'fahrenheit', fahrenheits: 'fahrenheit',
     horsepower: 'horsepower', hp: 'horsepower', bhp: 'horsepower',
     mph: 'mph',
+    psi: 'psi',
     mpg: 'mpg',
 };
 
@@ -31,6 +32,7 @@ export const possibleUnitWords: Record<string, UnitId> = {
     hour: 'hour', hours: 'hour', hr: 'hour', hrs: 'hour',
     minute: 'minute', minutes: 'minute', min: 'minute', mins: 'minute',
     second: 'second', seconds: 'second', sec: 'second', secs: 'second',
+    h: 'hour', s: 'second', // as in ft/s, mi/h; time alone is never converted
 };
 
 /** Unit symbols that are one character */
@@ -69,10 +71,12 @@ export const unitDimensions: Record<UnitId, 'length' | 'mass' | 'volume' | 'area
     hour: 'time', minute: 'time', second: 'time',
     horsepower: 'power',
     mph: 'length', // expanded to mile per hour before use
+    psi: 'mass', // expanded to pound per square inch before use
     mpg: 'fuelEconomy',
 };
 
 /** Units that are short for a compound unit */
 export const compoundUnits: Partial<Record<UnitId, { unit: UnitId, power: number }[]>> = {
     mph: [{ unit: 'mile', power: 1 }, { unit: 'hour', power: -1 }],
+    psi: [{ unit: 'pound', power: 1 }, { unit: 'inch', power: -2 }],
 };

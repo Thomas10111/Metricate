@@ -5,6 +5,8 @@
 // → convert → format and place. Each stage gets its own module as it is built.
 
 import type { Conversion, Insertion, Options, Quantity } from './types.ts';
+import { convert } from './converter.ts';
+import { formatMetric } from './formatter.ts';
 import { parseQuantities, selectQuantities } from './parser.ts';
 import { tokenize } from './tokenizer.ts';
 
@@ -13,6 +15,7 @@ export type * from './types.ts';
 export const defaultOptions: Options = {
     imperial: false,
     rounding: true,
+    spoons: false,
 };
 
 /** Find the quantities in a block of text. Context rules are not applied yet, so doubts are not resolved. */
@@ -20,14 +23,20 @@ export function findQuantities(text: string, _options: Options = defaultOptions)
     return selectQuantities(parseQuantities(tokenize(text)));
 }
 
-/** Convert the quantities in a block of text: where each metric value goes and its numbers and unit (not implemented yet) */
-export function conversionsFor(_text: string, _options: Options = defaultOptions): Conversion[] {
-    return [];
+/** Convert the quantities in a block of text: where each metric value goes, and its numbers and unit.
+ *  Until the context rules exist, a quantity with open doubts is not converted: when in doubt, convert nothing. */
+export function conversionsFor(text: string, options: Options = defaultOptions): Conversion[] {
+    return findQuantities(text, options)
+        .filter(q => q.doubts.length === 0)
+        .flatMap(q => {
+            const metric = convert(q, options);
+            return metric === null ? [] : [{ at: q.span.end, metric }];
+        });
 }
 
-/** Compute the metric text to insert for each quantity (not implemented yet) */
-export function insertionsFor(_text: string, _options: Options = defaultOptions): Insertion[] {
-    return [];
+/** The metric text to insert for each quantity */
+export function insertionsFor(text: string, options: Options = defaultOptions): Insertion[] {
+    return conversionsFor(text, options).map(c => ({ at: c.at, text: formatMetric(c.metric) }));
 }
 
 /** Apply insertions to the text at positions of the original text; several at one position keep their order */
