@@ -1,0 +1,209 @@
+# Metricate design
+
+Metricate adds metric values next to US customary and imperial units on web
+pages: "a 14- to 16-mile hike" becomes "a 14- to 16-mile (22.5 to 25.8 km)
+hike". It is a Firefox add-on built around an engine that has no browser code.
+
+The design treats conversion as translation. Page text is parsed into an
+internal representation of quantities, the quantities are converted, and
+metric text is generated from them. Regular expressions are used only to
+recognize tokens such as numbers and unit names; what an expression means is
+decided by a parser working on tokens.
+
+## Why not regular expressions over the whole text
+
+The design comes from experience with an earlier regex-based converter. Its
+remaining bugs were almost all about structure, not about recognizing a
+number or a unit:
+
+- **Context is lost.** A regex finds "number + unit" and discards what is
+  around it, so every rule that needs context (a range, a quotation, a
+  hyphenated word, a price) has to look back into the string again. These
+  checks pile up and interfere with each other.
+- **Passes see each other's output.** One pass per unit family, each
+  inserting text right away, means every pattern must avoid matching values
+  inserted earlier, and the result depends on the order of the passes.
+- **One text node at a time.** "mi<sup>3</sup>" arrives as "mi" and "3", so
+  no pattern can see cubic miles.
+
+## Pipeline
+
+```
+page text nodes
+  → block reader       joins the text nodes of a block, keeps an offset map
+  → tokenizer          numbers, units, keywords, words, signs, with positions
+  → parser             quantity expressions, longest match first
+  → context rules      skip prices, names, arcminutes, values already given
+  → converter          imperial quantity → metric quantity (no text involved)
+  → formatter          metric unit, rounding, text
+  → inserter           all values at once, into the right text node
+```
+
+Front end: block reader, tokenizer, parser, context rules. Transformation:
+converter. Back end: formatter, inserter. Each stage is a pure function except
+the block reader and the inserter, so each can be tested on its own.
+
+## Internal representation
+
+Defined in [`engine/src/types.ts`](../engine/src/types.ts).
+
+```
+Quantity {
+  shape:     value | range | list | size | feetAndInches | poundsAndOunces
+  values:    [{ number: { value: 14, sigFigs: 2 }, span }, ...]
+  unit:      [{ unit: 'mile', power: 1 }]     pounds per square inch: [{pound, 1}, {inch, -2}]
+  dimension: length | area | volume | mass | temperature | temperatureDifference | speed | ...
+  span:      the whole expression; the metric value goes after its end
+}
+```
+
+- **Units are algebra.** A compound unit is a list of base units with
+  powers. The converter converts each base unit once and multiplies, and the
+  resulting dimension picks the metric unit: volume gives L or m³, pressure
+  kPa, speed km/h. Cubic miles, square yards or pounds per square inch need
+  no entries of their own.
+- **Precision travels with the number.** Significant figures as written
+  decide the rounding: "about 1,000 ft" is rounded more than "1,000.5 ft".
+- **Temperature differences are their own dimension.** "up to 15 °F warmer"
+  converts by 5/9 without the 32 offset.
+
+## Tokenizer
+
+Every piece of text gets a token kind (see `TokenKind`). Spelling variants
+become one token: "ft", "feet", "foot", ′ and ' are all the unit foot; -, –,
+— and − are all a dash, and the parser decides whether it is a range, a
+hyphen or a minus sign.
+
+Number tokens settle their syntax once:
+
+- Thousands separators: a comma, space or no-break space followed by exactly
+  three digits ("2,990", "10 000"). "2 10-inch" is therefore two numbers.
+- Decimal comma: "3,5" when one or two digits follow the comma.
+- Sign: a minus only at the start or after a space, never glued to a digit or
+  a letter ("3-5", "F-16").
+- Fractions: ½, "1/2", "1 1/2", "½-1".
+- Number words: two, half, a quarter, three quarters, million.
+
+The keyword list is short: to, and, between, from, per, by, up to, square,
+cubic, x.
+
+## Parser
+
+Rules are sequences of token kinds. Where several rules fit, the longest
+wins, so "20 feet to 35 feet" is one range and not two values.
+
+| Expression | Rule | Example |
+| --- | --- | --- |
+| Value | number unit | 7 ft |
+| Range | number [unit] (dash \| to) number unit | 14- to 16-mile; 2,990 - 14,000 lbs |
+| Range | between number [unit] and number unit | between 100 and 200 ft |
+| List | number / number ... unit | 44/44/43 mpg |
+| Size | number [unit] x number [unit] [x number] unit | 3 x 4 ft; 12"W x 8"D |
+| Feet and inches | number foot number inch | 5' 10"; 6 ft 2 in |
+| Pounds and ounces | number pound number ounce | 1 lb 2 oz |
+| Compound unit | number unit per unit; number unit-per-unit | 30 miles per hour |
+| Square and cubic | number (square \| cubic) unit; unit² unit³ | 1,000 cubic yards |
+| Hyphenated adjective | number-unit[-word] | a 33-foot-wide road |
+
+"and" without "between" is not a range ("1 and 2 ft" can be a list): only
+"2 ft" is converted.
+
+## Context rules
+
+Applied to each parsed quantity with the tokens around it. When unsure, do
+not convert: a missing value is better than a wrong one.
+
+| Rule | Example | Decision |
+| --- | --- | --- |
+| Number glued to letters by a hyphen | the F-16 ft; H-7' | skip, it is a name |
+| Currency before the number | $3,750 Foot | skip, it is a price |
+| ′ after a degree sign | 54°40′ | skip, arcminutes |
+| Metric value in brackets right after | 2 ft 7 in (0.79 m) | skip, already given |
+| ’ or " closing a quotation | ‘north of 15’ votes; the “747” project | skip, a quotation mark |
+| " after a number of 1000 or more | NY 10118" | skip |
+| Unit joined to a word that changes it | in-flight, lb-ft, foot-pounds | skip |
+| "up to", "by", "increments", "warmer" before °F | up to 15°F | temperature difference |
+
+## Formatter and inserter
+
+- The metric unit is chosen from the dimension and the size of the value:
+  mm, cm, m or km; g or kg; mL, L or m³; km³ for very large volumes.
+- Both ends of a range use the unit of the upper end: (1.36 to 2.27 kg).
+- The value goes after the whole expression: after "33-foot-wide", inside a
+  closing bracket or quotation mark, before a colon.
+- Inserted text carries a marker so that a later run, such as after the page
+  changes, does not convert it again.
+
+## Block reader
+
+Joins the text nodes of one block element (paragraph, list item, table cell,
+heading). Inline elements such as `<sup>`, `<b>` and `<a>` are part of the
+block; block elements and `<br>` are boundaries that no token crosses. An
+offset map from each position of the block text to its text node lets the
+inserter put a value into the node where the expression ends. A
+MutationObserver handles content added later.
+
+## Testing
+
+- **Engine unit tests** (`engine/test/`, `npm test`): tokenizer, parser,
+  context rules, converter and formatter each tested on their own, plus end
+  to end cases from text to text.
+- **Real-page cases:** sentences from real pages (Wikipedia, USGS, recipe
+  sites, car reviews, weather forecasts, gov.uk) with the expected result.
+  Every bug found on a real page becomes a test.
+- **Saved pages:** a set of saved pages run through the content script logic
+  in jsdom; differences between two versions are reviewed before a release.
+
+## Build order
+
+1. **Tokenizer** with number syntax and the unit table, fully tested.
+2. **Parser** for value and range, then feet and inches, size, list.
+3. **Converter** with unit algebra; **formatter** with rounding by
+   significant figures. First end to end results: "7 ft (2.13 m)".
+4. **Context rules.**
+5. **Add-on:** block reader with offset map, MutationObserver, options page
+   (imperial or US values, rounding), keyboard shortcut. First signed
+   release.
+6. **Compound units, number words, temperature differences.**
+
+## Cases the design must handle
+
+Collected from real pages while working on the earlier converter. Each is a
+test to write.
+
+| Text | Expected |
+| --- | --- |
+| The 14- to 16-mile hike | (22.53 to 25.75 km) after "mile" |
+| between 100 and 200 ft | (30.48 to 60.96 m) |
+| 1 and 2 ft | only 2 ft converted |
+| 2,990 - 14,000 LBS | (1,356 to 6,350 kg) |
+| 3-5 lbs; ½-1 cup | ranges, no minus signs |
+| 2 10-inch pizzas | (25.4 cm), not 210 inches |
+| about 332,500,000 cubic miles | (1.39 billion km³) |
+| a total volume of about 4 mi<sup>3</sup> | (16.67 km³) |
+| 30 miles per hour; 45-mile-per-hour | (48 km/h); (72 km/h) |
+| 42 pounds per square foot | (2.01 kPa) |
+| 1,200 feet per minute | (366 m/min) |
+| 44/44/43 mpg | (5.35/5.35/5.47 L/100 km) |
+| range from 20 feet to 35 feet | one range (6.1 to 10.67 m) |
+| warm water (105°F-115°F) | one range (41 to 46 °C) |
+| by up to 15°F | (8 °C), a difference |
+| Elev. 7 ft | (2.13 m), the full stop is not a decimal point |
+| Up to 7 3,5” harddrives | (8.89 cm), decimal comma |
+| Passenger Volume, F/R: 53/46 ft³ | (1,501/1,303 L), a list, not a fraction |
+| a -5 lb change | (-2.27 kg) |
+| 14-16" wide | (35.56 to 40.64 cm) |
+| widened by two feet | (0.61 m) |
+| about 332.5 million cubic miles | (1.39 billion km³) |
+| the F-16 ft; $3,750 Foot; 54°40′; 6sqft | not converted |
+| 2 ft 7 in (0.79 m); 860 miles (about 1,385 kilometers) | not converted, already metric |
+| ‘north of 15’ votes; 1931 "gold medal"; NY 10118" | not converted, quotation marks |
+| 1:200 stone-to-building; in-flight; 163 lb-ft | not converted |
+
+## Open questions
+
+- Where does a value go in "(105°F-115°F)": inside the brackets or after them?
+- Is "1/2- to 1/4-inch" a range from larger to smaller, (12.7 to 6.35 mm)?
+- Pressure in kPa or bar?
+- Mark inserted values with brackets, a different colour, or both, and make
+  the original replaceable instead of annotated as an option?
