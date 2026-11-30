@@ -1,8 +1,326 @@
 // Tokenizer: splits block text into tokens with positions (docs/DESIGN.md).
+//
+// Numbers are complete: every written form becomes one number token with its
+// value and significant figures. Units and keywords are not recognized yet;
+// they come out as words or punctuation for now.
+//
+// The tokenizer settles what can be settled from the characters alone (is
+// "2 10" one number or two?) and leaves the rest to the parser and the
+// context rules (is this dash a range or a minus sign?).
 
-import type { Token } from './types.ts';
+import type { ParsedNumber, Token, TokenKind } from './types.ts';
 
-/** Split text into tokens (not implemented yet) */
-export function tokenize(_text: string): Token[] {
-    return [];
+const unicodeFractions: Record<string, number> = {
+    '¼': 1 / 4, '½': 1 / 2, '¾': 3 / 4, '⅐': 1 / 7, '⅑': 1 / 9, '⅒': 1 / 10,
+    '⅓': 1 / 3, '⅔': 2 / 3, '⅕': 1 / 5, '⅖': 2 / 5, '⅗': 3 / 5, '⅘': 4 / 5,
+    '⅙': 1 / 6, '⅚': 5 / 6, '⅛': 1 / 8, '⅜': 3 / 8, '⅝': 5 / 8, '⅞': 7 / 8,
+};
+const fractionSlashes = '/÷∕⁄';
+const signs = '+-−';
+/** Spaces that may separate groups of thousands: space, no-break space, narrow no-break space, thin space */
+const groupSpaces = '    ';
+/** Characters after which a + or - is a sign rather than a dash: “a -5 lb change”, “(-40 °F)” */
+const beforeSign = '([{“‘"\'≈~:=';
+
+const singleCharKinds: [string, TokenKind][] = [
+    ['-–—−‐‑', 'dash'],
+    ['/', 'slash'],
+    ['×*', 'times'],
+    ['$€£¥', 'currency'],
+    ['([{', 'open'],
+    [')]}', 'close'],
+    ['\'’‘"“”', 'quote'],
+];
+
+const isDigit = (c: string | undefined): boolean => c !== undefined && c >= '0' && c <= '9';
+const isAlphanumeric = (c: string | undefined): boolean => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+const isSpace = (c: string | undefined): boolean => c !== undefined && /\s/u.test(c);
+
+const wordPattern = /[\p{L}\p{M}](?:[\p{L}\p{M}\p{N}]|['’](?=\p{L}))*/uy;
+
+interface NumberRead {
+    end: number;
+    number: ParsedNumber;
+}
+
+/** Split text into tokens */
+export function tokenize(text: string): Token[] {
+    const tokens: Token[] = [];
+    let i = 0;
+    let spaceBefore = false;
+    const push = (kind: TokenKind, end: number, number?: ParsedNumber) => {
+        const token: Token = { kind, text: text.slice(i, end), span: { start: i, end }, spaceBefore };
+        if (number !== undefined) {
+            token.number = number;
+        }
+        tokens.push(token);
+        i = end;
+        spaceBefore = false;
+    };
+
+    while (i < text.length) {
+        const c = text[i]!;
+        if (isSpace(c)) {
+            spaceBefore = true;
+            i++;
+            continue;
+        }
+        const number = readNumber(text, i);
+        if (number !== null) {
+            push('number', number.end, number.number);
+            continue;
+        }
+        if (isDigit(c)) {
+            // digits that are not a number, such as a version or a date: 1.2.3, 29.11.2026
+            push('word', i + /^[\d.]+/.exec(text.slice(i))![0].length);
+            continue;
+        }
+        wordPattern.lastIndex = i;
+        const word = wordPattern.exec(text);
+        if (word !== null) {
+            push('word', i + word[0].length);
+            continue;
+        }
+        const kind = singleCharKinds.find(([chars]) => chars.includes(c))?.[1] ?? 'punctuation';
+        push(kind, i + c.length);
+    }
+    return combineNumberWords(text, tokens);
+}
+
+// ---- Numbers written with digits ----
+
+/** Read a number at position i, or return null when there is none */
+function readNumber(text: string, start: number): NumberRead | null {
+    let i = start;
+    let sign = 1;
+    const c = text[i]!;
+    if (signs.includes(c)) {
+        const next = text[i + 1];
+        const startsNumber = isDigit(next) || (next === '.' && isDigit(text[i + 2])) || (next !== undefined && next in unicodeFractions);
+        const previous = text[i - 1];
+        // a sign must start the number and must not be glued to what comes before: “3-5” is a range, “F-16” a name
+        if (!startsNumber || !(previous === undefined || isSpace(previous) || beforeSign.includes(previous))) {
+            return null;
+        }
+        sign = c === '+' ? 1 : -1;
+        i++;
+    }
+
+    const unicode = unicodeFractions[text[i]!];
+    if (unicode !== undefined) {
+        return { end: i + 1, number: { value: sign * unicode, sigFigs: 0 } };
+    }
+    const fraction = readAsciiFraction(text, i);
+    if (fraction !== null) {
+        return { end: fraction.end, number: { value: sign * fraction.number.value, sigFigs: 0 } };
+    }
+    const decimal = readDecimal(text, i);
+    if (decimal === null) {
+        return null;
+    }
+    if (decimal.isInteger) {
+        const mixed = readMixedFraction(text, decimal.end);
+        if (mixed !== null) {
+            return { end: mixed.end, number: { value: sign * (decimal.number.value + mixed.number.value), sigFigs: 0 } };
+        }
+    }
+    return { end: decimal.end, number: { value: sign * decimal.number.value, sigFigs: decimal.number.sigFigs } };
+}
+
+/** Read 1/2, 1 / 2, 15/16 with / ÷ ∕ ⁄; only a proper fraction, and not part of a list such as 44/44/43 or 53/46 */
+function readAsciiFraction(text: string, start: number): NumberRead | null {
+    if (fractionSlashes.includes(text[start - 1] ?? 'x') || isDigit(text[start - 1])) {
+        return null;
+    }
+    const match = /^(\d{1,3})\s?[/÷∕⁄]\s?(\d{1,3})(?![\d.,]\d)/.exec(text.slice(start));
+    if (match === null) {
+        return null;
+    }
+    const end = start + match[0].length;
+    if (/^\s?[/÷∕⁄]\s?\d/.test(text.slice(end))) {
+        return null; // a list: 44/44/43
+    }
+    const numerator = Number(match[1]);
+    const denominator = Number(match[2]);
+    if (numerator < 1 || numerator >= denominator || denominator > 128) {
+        return null; // 53/46 ft³ is a list, 24/7 is not a fraction
+    }
+    return { end, number: { value: numerator / denominator, sigFigs: 0 } };
+}
+
+/** After a whole number: ½, “ ½”, “ 1/2” or “-1/2”, as in 3½, 3 ½, 3 1/2, 1-1/2 */
+function readMixedFraction(text: string, start: number): NumberRead | null {
+    const unicode = /^[  ]?([¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/.exec(text.slice(start));
+    if (unicode !== null) {
+        return { end: start + unicode[0].length, number: { value: unicodeFractions[unicode[1]!]!, sigFigs: 0 } };
+    }
+    const separator = /^(?:[  ]|-(?=\d+\s?[/÷∕⁄]))/.exec(text.slice(start));
+    if (separator === null) {
+        return null;
+    }
+    return readAsciiFraction(text, start + separator[0].length);
+}
+
+interface DecimalRead extends NumberRead {
+    isInteger: boolean;
+}
+
+/** Read digits with thousands separators, a decimal point or comma, and an exponent */
+function readDecimal(text: string, start: number): DecimalRead | null {
+    let i = start;
+    if (text[i] === '.') {
+        // a leading point only when it is not the end of a word or a number: “Elev. 7 ft” is 7, not .7
+        if (!isDigit(text[i + 1]) || isAlphanumeric(text[i - 1]) || text[i - 1] === '.') {
+            return null;
+        }
+    } else if (!isDigit(text[i])) {
+        return null;
+    }
+
+    const lead = /^\d*/.exec(text.slice(i))![0];
+    let digits = lead;
+    i += lead.length;
+
+    // thousands: a comma or a space followed by exactly three digits, after a lead of one to three digits
+    let separator: string | null = null;
+    while (lead.length >= 1 && lead.length <= 3) {
+        const s = text[i];
+        if (s === undefined || !(s === ',' || groupSpaces.includes(s))) {
+            break;
+        }
+        const kind = s === ',' ? ',' : ' ';
+        if (separator !== null && kind !== separator) {
+            break;
+        }
+        const group = text.slice(i + 1, i + 4);
+        if (!/^\d{3}$/.test(group) || isDigit(text[i + 4])) {
+            break;
+        }
+        // “2 100-foot towers”: three digits joined to a word are a value of their own, not thousands
+        if (kind === ' ' && /^-\p{L}/u.test(text.slice(i + 4))) {
+            break;
+        }
+        separator = kind;
+        digits += group;
+        i += 4;
+    }
+
+    let isInteger = true;
+    if (text[i] === '.' && isDigit(text[i + 1])) {
+        const decimals = /^\d+/.exec(text.slice(i + 1))![0];
+        if (text[i + 1 + decimals.length] === '.' && isDigit(text[i + 2 + decimals.length])) {
+            return null; // a version or a date: 1.2.3
+        }
+        digits += '.' + decimals;
+        i += 1 + decimals.length;
+        isInteger = false;
+    } else if (separator === null && text[i] === ',') {
+        // decimal comma: “3,5”, but not in a list such as “8,10,12”
+        const decimals = /^\d{1,2}(?!\d)/.exec(text.slice(i + 1))?.[0];
+        const inList = /^,\d/.test(text.slice(i + 1 + (decimals?.length ?? 0))) || (text[start - 1] === ',' && isDigit(text[start - 2]));
+        if (decimals !== undefined && !inList) {
+            digits += '.' + decimals;
+            i += 1 + decimals.length;
+            isInteger = false;
+        }
+    }
+
+    let exponent = 0;
+    const e = /^[eE]([+-]?\d+)/.exec(text.slice(i));
+    if (e !== null && !isAlphanumeric(text[i + e[0].length])) {
+        exponent = Number(e[1]);
+        i += e[0].length;
+        isInteger = false;
+    }
+
+    const value = Number(digits) * 10 ** exponent;
+    return { end: i, isInteger, number: { value, sigFigs: significantFigures(digits) } };
+}
+
+/** Significant figures of digits as written: 1,000 has 1, 1,000.5 has 5, 10.00 has 4, 0.05 has 1 */
+function significantFigures(digits: string): number {
+    if (digits.includes('.')) {
+        const all = digits.replace('.', '').replace(/^0+/, '');
+        return Math.max(all.length, 1);
+    }
+    return Math.max(digits.replace(/^0+/, '').replace(/0+$/, '').length, 1);
+}
+
+// ---- Numbers written as words ----
+
+const cardinals: Record<string, number> = {
+    zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+    ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+    seventeen: 17, eighteen: 18, nineteen: 19,
+};
+const tens: Record<string, number> = {
+    twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+};
+const fractionWords: Record<string, number> = {
+    half: 1 / 2, halves: 1 / 2, third: 1 / 3, thirds: 1 / 3, quarter: 1 / 4, quarters: 1 / 4,
+    fourth: 1 / 4, fourths: 1 / 4, eighth: 1 / 8, eighths: 1 / 8,
+};
+const ordinals = new Set(['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth']);
+const scales: Record<string, number> = {
+    hundred: 1e2, thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12,
+};
+
+const lower = (t: Token | undefined): string => t?.kind === 'word' ? t.text.toLowerCase() : '';
+const wholeNumber = (t: Token | undefined): number | undefined => cardinals[lower(t)] ?? tens[lower(t)];
+const glued = (t: Token | undefined): boolean => t !== undefined && !t.spaceBefore;
+
+/** Merge number words into number tokens: two, twenty-five, a half, one-half, three quarters, 332.5 million */
+function combineNumberWords(text: string, tokens: Token[]): Token[] {
+    const merged: Token[] = [];
+    const make = (from: Token, to: Token, value: number, sigFigs: number): Token => ({
+        kind: 'number',
+        text: text.slice(from.span.start, to.span.end),
+        span: { start: from.span.start, end: to.span.end },
+        spaceBefore: from.spaceBefore,
+        number: { value, sigFigs },
+    });
+
+    for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i]!;
+        const [next, afterNext] = [tokens[i + 1], tokens[i + 2]];
+        const whole = wholeNumber(t);
+        const hyphenated = next?.kind === 'dash' && next.text === '-' && glued(next) && glued(afterNext);
+
+        if (tens[lower(t)] !== undefined && hyphenated && ordinals.has(lower(afterNext))) {
+            merged.push(t, next!, afterNext!); // Forty-Second Street, Forty-Third Street: a name, not a number
+            i += 2;
+            continue;
+        } else if (whole !== undefined && hyphenated && tens[lower(t)] !== undefined && (cardinals[lower(afterNext)] ?? 0) >= 1 && cardinals[lower(afterNext)]! <= 9) {
+            merged.push(make(t, afterNext!, whole + cardinals[lower(afterNext)]!, 0)); // twenty-five
+            i += 2;
+        } else if (cardinals[lower(t)] !== undefined && hyphenated && fractionWords[lower(afterNext)] !== undefined) {
+            merged.push(make(t, afterNext!, cardinals[lower(t)]! * fractionWords[lower(afterNext)]!, 0)); // one-half, three-quarters
+            i += 2;
+        } else if ((lower(t) === 'a' || lower(t) === 'an') && fractionWords[lower(next)] !== undefined && !lower(next).endsWith('s')) {
+            merged.push(make(t, next!, fractionWords[lower(next)]!, 0)); // a half, a quarter
+            i += 1;
+        } else if (whole !== undefined && fractionWords[lower(next)] !== undefined) {
+            merged.push(make(t, next!, whole * fractionWords[lower(next)]!, 0)); // three quarters
+            i += 1;
+        } else if (whole !== undefined) {
+            merged.push(make(t, t, whole, 0)); // two
+        } else if (lower(t) === 'half') {
+            merged.push(make(t, t, 0.5, 0)); // half an inch
+        } else if (t.kind === 'number' && t.number !== undefined && scales[lower(next)] !== undefined && next!.spaceBefore) {
+            merged.push(make(t, next!, t.number.value * scales[lower(next)]!, t.number.sigFigs)); // 332.5 million
+            i += 1;
+        } else {
+            merged.push(t);
+            continue;
+        }
+        // a scale word after a number word: two hundred, two hundred thousand
+        let last = merged[merged.length - 1]!;
+        while (scales[lower(tokens[i + 1])] !== undefined && tokens[i + 1]!.spaceBefore) {
+            const scale = tokens[i + 1]!;
+            last = make(last, scale, last.number!.value * scales[lower(scale)]!, last.number!.sigFigs);
+            merged[merged.length - 1] = last;
+            i += 1;
+        }
+    }
+    return merged;
 }

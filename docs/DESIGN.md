@@ -124,6 +124,18 @@ not convert: a missing value is better than a wrong one.
 | Unit joined to a word that changes it | in-flight, lb-ft, foot-pounds | skip |
 | "up to", "by", "increments", "warmer" before °F | up to 15°F | temperature difference |
 
+**Ambiguous unit words need evidence.** "in" is far more often a
+preposition than inches, so it counts as inches only with evidence for it:
+end of sentence or punctuation after it, a bracket, part of a size ("12 x 8
+in"), glued with a hyphen ("10-in"), a dimension word after it ("3 in
+wide"), "a" before the number and a noun after "in" ("a 55 in TV"), or a
+decimal or fraction ("12.3 in"). Evidence against overrides it: an article,
+pronoun or determiner after "in" ("in the", "in my"), a number that looks
+like a year (whole, 1000 to 2100), or a number after "in" ("1 in 10").
+"born in 1948 in the year of the dragon" is therefore not converted. The
+same applies to ' ’ and " as feet and inches, and to number words such as
+"one". Unambiguous units such as ft, lbs and mph need no evidence.
+
 ## Formatter and inserter
 
 - The metric unit is chosen from the dimension and the size of the value:

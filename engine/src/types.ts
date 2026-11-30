@@ -10,18 +10,24 @@ export interface Span {
 
 // ---- Front end: tokens ----
 
+// The tokenizer describes what a piece of text could be; it never decides
+// between readings that need context. Those are left to the parser and the
+// context rules: a dash can be a range, a hyphen or a minus sign; a quote can
+// be feet or inches or a quotation mark.
 export type TokenKind =
-    | 'number'      // 14, 2,990, 1 000, 3,5, -5, ½, 1 1/2, two, million
-    | 'unit'        // ft, feet, foot, ′, ', mi, lb, °F, mpg
+    | 'number'      // 14, 2,990, 10 000, 3,5, .5, -5, ½, 1 1/2, 1-1/2, 1.5e3, two, a half, 332.5 million
+    | 'unit'        // ft, feet, foot, ′, ″, mi, lb, °F, mpg (never a quote character)
     | 'keyword'     // to, and, between, from, per, by, up to, square, cubic
     | 'word'        // any other word
-    | 'dash'        // - – — − (meaning decided by the parser: range, hyphen or minus)
-    | 'slash'       // / (fraction, list or "per")
-    | 'times'       // x × * between numbers
+    | 'dash'        // - – — − (range, hyphen or minus: decided by the parser)
+    | 'slash'       // / (fraction, list or "per": decided by the tokenizer for fractions, else the parser)
+    | 'times'       // × * between numbers (the letter x is a word)
     | 'currency'    // $ € £
-    | 'open'        // ( [ “ ‘ "
-    | 'close'       // ) ] ” ’ "
-    | 'punctuation' // . , : ; ! ?
+    | 'open'        // ( [
+    | 'close'       // ) ]
+    | 'quote'       // ' ’ ‘ " “ ” (feet, inches or a quotation mark: decided by the context rules)
+    | 'punctuation' // . , : ; ! ? and other symbols
+    | 'break'       // a boundary inside a block, such as <br>; no expression crosses it
     | 'marker';     // a metric value that is already on the page, or that Metricate inserted
 
 export interface Token {
@@ -38,7 +44,8 @@ export interface Token {
 
 export interface ParsedNumber {
     value: number;
-    /** Significant figures as written, so rounding follows the source: “about 1,000 ft” vs “1,000.5 ft” */
+    /** Significant figures as written, so rounding follows the source: “about 1,000 ft” (1) vs “1,000.5 ft” (5).
+     *  0 for fractions and number words, whose precision is not written. */
     sigFigs: number;
 }
 

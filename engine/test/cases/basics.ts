@@ -71,8 +71,20 @@ export const basics: Case[] = [
     one('300 horsepower', '300 horsepower', 223.71, 'kW'),
     one('a 300 hp engine', '300 hp', 223.71, 'kW'),
 
-    // not a unit
+    // “in”: inches only with evidence for it, otherwise a preposition
     none('born in 1948 in Ohio', { note: '“in” is a preposition here' }),
-    none('a 1 in 10 chance', { note: '“in” is a preposition here' }),
+    none('a 1 in 10 chance', { note: '“in” followed by a number' }),
+    none('born in 1948 in the year of the dragon', { note: 'an article after “in”, and a number that looks like a year' }),
+    none('invested 500 in a fund', { note: 'an article after “in”' }),
+    none('there were 3 in my class', { note: 'a pronoun after “in”' }),
+    one('a 55 in TV', '55 in', 139.7, 'cm', { note: '“a” before the number and a noun after “in”: a size' }),
+    one('12 in x 8 in', '8 in', [30.48, 20.32], 'cm', { note: 'part of a size' }),
+    one('a board 3 in wide', '3 in', 7.62, 'cm', { note: 'a dimension word after “in”' }),
+    one('a pipe of 3 in.', '3 in', 7.62, 'cm', { note: 'end of the sentence' }),
+    one('a 10-in screen', '10-in', 25.4, 'cm', { note: 'glued to the number with a hyphen' }),
+    one('the screen is 12.3 in', '12.3 in', 31.24, 'cm', { note: 'a decimal' }),
+    none('12 in (30 cm)', { note: 'the page already gives the metric value' }),
+
+    // not a unit
     none('No numbers here.'),
 ];
