@@ -100,6 +100,13 @@ export interface MetricValue {
     unit: string;
 }
 
+/** A converted quantity and where its metric value goes, before any formatting */
+export interface Conversion {
+    /** Position in the block text right after the expression */
+    at: number;
+    metric: MetricValue;
+}
+
 /** Text to insert into the block, at a position of the original text */
 export interface Insertion {
     at: number;

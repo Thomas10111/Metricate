@@ -4,7 +4,7 @@
 // Pipeline (docs/DESIGN.md): tokenize → parse quantities → apply context rules
 // → convert → format and place. Each stage gets its own module as it is built.
 
-import type { Insertion, Options, Quantity } from './types.ts';
+import type { Conversion, Insertion, Options, Quantity } from './types.ts';
 
 export type * from './types.ts';
 
@@ -15,6 +15,11 @@ export const defaultOptions: Options = {
 
 /** Find the quantities in a block of text (not implemented yet) */
 export function findQuantities(_text: string, _options: Options = defaultOptions): Quantity[] {
+    return [];
+}
+
+/** Convert the quantities in a block of text: where each metric value goes and its numbers and unit (not implemented yet) */
+export function conversionsFor(_text: string, _options: Options = defaultOptions): Conversion[] {
     return [];
 }
 

@@ -145,6 +145,11 @@ MutationObserver handles content added later.
 
 ## Testing
 
+- **Cases** (`engine/test/cases/`): every case collected so far, as data:
+  the text, where each metric value goes, its numbers and unit. Values are
+  compared in base units with 3.5 % tolerance, so rounding and unit choices
+  (cm or m) can change without breaking them. `numbers.test.ts` holds the
+  number syntax for the tokenizer.
 - **Engine unit tests** (`engine/test/`, `npm test`): tokenizer, parser,
   context rules, converter and formatter each tested on their own, plus end
   to end cases from text to text.

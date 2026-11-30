@@ -1,0 +1,78 @@
+// Basic coverage: each unit and each kind of expression at least once.
+
+import { type Case, none, one } from './case.ts';
+
+export const basics: Case[] = [
+    // length
+    one('a 12 inch board', '12 inch', 30.48, 'cm'),
+    one('a 6 ft wall', '6 ft', 1.83, 'm'),
+    one('the 100 yards of the field', '100 yards', 91.44, 'm'),
+    one('30 miles away', '30 miles', 48.28, 'km'),
+    one('he is 5 ft 10 in tall', '5 ft 10 in', 1.778, 'm', { note: 'feet and inches are one value' }),
+    one('1 ft 2 in', '1 ft 2 in', 0.3556, 'm'),
+    one('1 yd 2 in', '1 yd 2 in', 0.9652, 'm'),
+    one('1 yd 2 inches', '1 yd 2 inches', 0.9652, 'm'),
+    one("1' 2\"", "1' 2\"", 35.56, 'cm'),
+    one('a 3" pipe', '3"', 7.62, 'cm'),
+
+    // area and volume
+    one('30 miles² of forest', 'miles²', 77.7, 'km²'),
+    one('a 100 sq ft room', '100 sq ft', 9.29, 'm²'),
+    one('100 square feet of office space', '100 square feet', 9.29, 'm²'),
+    one('100 ft² of tiles', '100 ft²', 9.29, 'm²'),
+    one('5 acres of land', '5 acres', 2.02, 'ha'),
+    one('100 cubic feet of storage', '100 cubic feet', 2831.68, 'L'),
+    one('100 ft³ of storage', '100 ft³', 2831.68, 'L'),
+
+    // sizes
+    one('S = 1×2 ft', '1×2 ft', [0.3048, 0.6096], 'm', { note: 'a size gives one value per side' }),
+    one('S = 1×2 in', '1×2 in', [2.54, 5.08], 'cm'),
+    one('V = 1×2×3 in', '1×2×3 in', [2.54, 5.08, 7.62], 'cm'),
+
+    // mass
+    one('12 oz of cheese', '12 oz', 340.19, 'g'),
+    one('2 pounds of flour', '2 pounds', 907.18, 'g'),
+    one('0 pounds of stuff', '0 pounds', 0, 'g'),
+    one('1½ pounds of stuff', '1½ pounds', 680.39, 'g'),
+    one('1 ½ pounds of stuff', '1 ½ pounds', 680.39, 'g'),
+    one('1 lb 2 oz', '1 lb 2 oz', 0.5103, 'kg', { note: 'pounds and ounces are one value' }),
+    one('he weighs 10 stone', '10 stone', 63.5, 'kg'),
+
+    // cooking volumes: US customary by default, imperial with the option
+    one('2 cups of milk', '2 cups', 473.18, 'mL'),
+    one('2 cups of milk', '2 cups', 568.26, 'mL', { options: { imperial: true } }),
+    one('100 fl oz', '100 fl oz', 2957.35, 'mL'),
+    one('100 fl oz', '100 fl oz', 2841.31, 'mL', { options: { imperial: true } }),
+    one('1 pint of beer', '1 pint', 473.18, 'mL'),
+    one('1 pint of beer', '1 pint', 568.26, 'mL', { options: { imperial: true } }),
+    one('1 quart of stock', '1 quart', 0.946, 'L'),
+    one('a 1 gallon jug', '1 gallon', 3.785, 'L'),
+    one('a 1 gallon jug', '1 gallon', 4.546, 'L', { options: { imperial: true } }),
+    none('2 tbsp of butter and 1 tsp of salt', { note: 'small cooking measures stay as they are by default' }),
+
+    // temperature
+    one('water boils at 212 °F', '212 °F', 100, '°C'),
+    one('212°F', '212°F', 100, '°C'),
+    one('212 degrees F', '212 degrees F', 100, '°C'),
+    one('212 degrees Fahrenheit', '212 degrees Fahrenheit', 100, '°C'),
+    one('a body temperature of 98.6°F', '98.6°F', 37, '°C'),
+    one('0 °F', '0 °F', -17.78, '°C'),
+    one('-40 °F', '-40 °F', -40, '°C'),
+    one('-212 °F', '-212 °F', -135.56, '°C'),
+    one('temperatures of 1,203 °F', '1,203 °F', 650.56, '°C'),
+    one('32-212 °F', '32-212 °F', [0, 100], '°C'),
+    one('Saying 212 °F is the same as saying 100°C', '212 °F', 100, '°C'),
+    none('212 Fahrenheit (100 Celsius)', { note: 'the page already gives the metric value' }),
+    none('(212 °)', { note: 'a degree sign without F can be an angle' }),
+
+    // speed, fuel economy, power
+    one('60 mph', '60 mph', 96.56, 'km/h'),
+    one('12 mpg', '12 mpg', 19.6, 'L/100 km'),
+    one('300 horsepower', '300 horsepower', 223.71, 'kW'),
+    one('a 300 hp engine', '300 hp', 223.71, 'kW'),
+
+    // not a unit
+    none('born in 1948 in Ohio', { note: '“in” is a preposition here' }),
+    none('a 1 in 10 chance', { note: '“in” is a preposition here' }),
+    none('No numbers here.'),
+];

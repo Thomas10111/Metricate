@@ -1,0 +1,96 @@
+// Runs every case in engine/test/cases/ through conversionsFor.
+
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { conversionsFor, defaultOptions } from '../src/index.ts';
+import type { Conversion } from '../src/types.ts';
+import type { Case, ExpectedConversion } from './cases/case.ts';
+import { basics } from './cases/basics.ts';
+import { quotationMarks, ranges, hyphensAndNames, numberSyntax, volumes } from './cases/found-in-fork.ts';
+import { knownBugs } from './cases/known-bugs.ts';
+import { realPages } from './cases/real-pages.ts';
+
+/** Metric units as [base unit, size in the base unit] */
+const unitSizes: Record<string, [string, number]> = {
+    'mm': ['m', 1e-3], 'cm': ['m', 1e-2], 'm': ['m', 1], 'km': ['m', 1e3],
+    'cm²': ['m²', 1e-4], 'm²': ['m²', 1], 'ha': ['m²', 1e4], 'km²': ['m²', 1e6],
+    'mL': ['L', 1e-3], 'L': ['L', 1], 'm³': ['L', 1e3], 'km³': ['L', 1e12],
+    'g': ['g', 1], 'kg': ['g', 1e3], 't': ['g', 1e6],
+    '°C': ['°C', 1],
+    'km/h': ['km/h', 1], 'm/min': ['m/min', 1],
+    'Pa': ['Pa', 1], 'kPa': ['Pa', 1e3], 'MPa': ['Pa', 1e6],
+    'W': ['W', 1], 'kW': ['W', 1e3],
+    'L/100 km': ['L/100 km', 1],
+};
+
+const relativeTolerance = 0.035;
+
+function inBaseUnit(value: number, unit: string): [number, string] {
+    const size = unitSizes[unit];
+    if (size === undefined) {
+        throw new Error(`unknown metric unit “${unit}”: add it to unitSizes`);
+    }
+    return [value * size[1], size[0]];
+}
+
+function positionAfter(text: string, expected: ExpectedConversion): number {
+    let from = 0;
+    let index = -1;
+    for (let n = 0; n < (expected.nth ?? 1); n++) {
+        index = text.indexOf(expected.after, from);
+        if (index < 0) {
+            throw new Error(`bad test: “${expected.after}” is not in the text`);
+        }
+        from = index + 1;
+    }
+    return index + expected.after.length;
+}
+
+function describeConversion(text: string, c: { at: number, values: number[], unit: string }): string {
+    return `“…${text.slice(Math.max(0, c.at - 20), c.at)}” (${c.values.join(' to ')} ${c.unit})`;
+}
+
+function check(c: Case): void {
+    const actual: Conversion[] = [...conversionsFor(c.text, { ...defaultOptions, ...c.options })].sort((a, b) => a.at - b.at);
+    const expected = c.expect.map(e => ({ at: positionAfter(c.text, e), values: e.values, unit: e.unit })).sort((a, b) => a.at - b.at);
+
+    const show = (list: { at: number, values: number[], unit: string }[]) =>
+        list.length === 0 ? 'nothing' : list.map(x => describeConversion(c.text, x)).join(', ');
+    const actualList = actual.map(a => ({ at: a.at, values: a.metric.numbers, unit: a.metric.unit }));
+    const message = `\n  text:     ${c.text}\n  expected: ${show(expected)}\n  actual:   ${show(actualList)}` +
+        (c.note ? `\n  note:     ${c.note}` : '');
+
+    assert.equal(actualList.length, expected.length, message);
+    for (let i = 0; i < expected.length; i++) {
+        const e = expected[i]!;
+        const a = actualList[i]!;
+        assert.equal(a.at, e.at, message);
+        assert.equal(a.values.length, e.values.length, message);
+        for (let k = 0; k < e.values.length; k++) {
+            const [ev, eBase] = inBaseUnit(e.values[k]!, e.unit);
+            const [av, aBase] = inBaseUnit(a.values[k]!, a.unit);
+            assert.equal(aBase, eBase, message);
+            const tolerance = eBase === '°C' ? 0.6 : Math.abs(ev) * relativeTolerance;
+            assert.ok(Math.abs(av - ev) <= tolerance, message);
+        }
+    }
+}
+
+const groups: [string, Case[]][] = [
+    ['basics', basics],
+    ['quotation marks', quotationMarks],
+    ['ranges', ranges],
+    ['hyphens and names', hyphensAndNames],
+    ['number syntax', numberSyntax],
+    ['volumes', volumes],
+    ['known bugs of the fork', knownBugs],
+    ['real pages', realPages],
+];
+
+for (const [name, cases] of groups) {
+    describe(name, () => {
+        for (const c of cases) {
+            test(c.text.length > 80 ? c.text.slice(0, 77) + '...' : c.text, () => check(c));
+        }
+    });
+}
