@@ -14,10 +14,14 @@ import {
 } from './context-words.ts';
 import type { Doubt, Quantity, Token } from './types.ts';
 
+/** A rejection that applies to the whole expression: every candidate overlapping this one is rejected too.
+ *  “65 mph to 75 mph (105 to 120 km/h)” must not leave “65 mph” to be converted, nor “D-5'.5"” leave “.5"”. */
+const rejectExpression = 'rejectExpression';
+
 interface Rule {
     name: string;
-    /** The candidate, possibly changed, or null to reject it */
-    apply(q: Quantity, tokens: Token[]): Quantity | null;
+    /** The candidate, possibly changed; null to reject it; rejectExpression to reject it and all candidates overlapping it */
+    apply(q: Quantity, tokens: Token[]): Quantity | null | typeof rejectExpression;
 }
 
 const lower = (t: Token | undefined): string => t?.text.toLowerCase() ?? '';
@@ -41,7 +45,9 @@ const nameBeforeNumber: Rule = {
         const k = firstValueIndex(q, tokens);
         const name = isHyphen(tokens[k - 1]) && glued(tokens[k - 1]) && glued(tokens[k]) && tokens[k - 2]?.kind === 'word';
         const continuation = glued(tokens[k]) && (tokens[k - 1]?.kind === 'quote' || tokens[k - 1]?.kind === 'unit') && tokens[k - 2]?.kind === 'number';
-        return name || continuation ? null : q;
+        // Four Mile Trail, Seven Mile Bridge: a number word and a unit, both capitalized
+        const title = /^\p{Lu}\p{Ll}/u.test(tokens[k]?.text ?? '') && /^\p{Lu}/u.test(tokens[k + 1]?.text ?? '');
+        return name || continuation || title ? rejectExpression : q;
     },
 };
 
@@ -79,16 +85,16 @@ const metricAlreadyGiven: Rule = {
                 k++;
             }
             if (tokens[k]?.kind === 'number' && isMetricUnitAt(tokens, skipMetricNumbers(tokens, k))) {
-                return null;
+                return rejectExpression;
             }
         }
         // before: “300 m/984 ft” or “100 km (62 miles)”
         const f = firstValueIndex(q, tokens);
         const before = tokens[f - 1];
-        if (before?.kind === 'slash' || before?.kind === 'open') {
+        if (before?.kind === 'slash' || before?.kind === 'open' || before?.text === ';') { // 300 m/984 ft, 100 km (62 miles), (9,300 km; 5,800 mi)
             for (let unit = f - 2; unit >= f - 3 && unit > 0; unit--) {
                 if (tokens[unit - 1]?.kind === 'number' && isMetricUnitAt(tokens, unit)) {
-                    return null;
+                    return rejectExpression;
                 }
             }
         }
@@ -169,6 +175,9 @@ const quoteAsUnit: Rule = {
             if (t.spaceBefore && isWord(tokens[k + 1]) && glued(tokens[k + 1])) {
                 return null; // 747 "Double Decker": the quote opens a quotation
             }
+            if (lower(tokens[k + 1]) === 's' && glued(tokens[k + 1])) {
+                return null; // the 747's, the 60's: an apostrophe
+            }
             if (insideQuotation(tokens, k)) {
                 return null; // ‘north of 15’ votes, the “747” project
             }
@@ -239,6 +248,10 @@ const possibleUnitEvidence: Rule = {
         const next = tokens[u + 1];
 
         // evidence against
+        if (unitToken.unit === 'fahrenheit'
+            && (!unitToken.spaceBefore || (isHyphen(tokens[firstValueIndex(q, tokens) - 1]) && glued(number)) || (next !== undefined && glued(next) && (next.kind === 'dash' || isWord(next))))) {
+            return null; // a lone F only as in “212 F”: not 747-200F, 747-8F or F-BPVJ
+        }
         if (next?.kind === 'number') {
             return null; // 1 in 10
         }
@@ -296,16 +309,24 @@ const rules: Rule[] = [
 
 /** Apply the context rules to the candidates; drops rejected ones and those with unsettled doubts */
 export function applyContextRules(candidates: Quantity[], tokens: Token[]): Quantity[] {
-    return candidates.flatMap(candidate => {
-        let q: Quantity | null = candidate;
+    const rejected: Quantity[] = [];
+    const kept = candidates.flatMap(candidate => {
+        let q: Quantity = candidate;
         for (const rule of rules) {
-            q = rule.apply(q, tokens);
-            if (q === null) {
+            const result = rule.apply(q, tokens);
+            if (result === rejectExpression) {
+                rejected.push(candidate);
                 return [];
             }
+            if (result === null) {
+                return [];
+            }
+            q = result;
         }
         return q.doubts.length === 0 ? [q] : [];
     });
+    const overlaps = (a: Quantity, b: Quantity) => a.tokens.first <= b.tokens.last && b.tokens.first <= a.tokens.last;
+    return kept.filter(q => !rejected.some(r => overlaps(q, r)));
 }
 
 /** The names of the rules, for documentation and tests */

@@ -6,15 +6,17 @@
   "description": "Adds metric values next to US customary and imperial units on web pages",
   "type": "module",
   "scripts": {
-    "test": "node --test \"engine/test/**/*.test.ts\"",
+    "test": "node --test \"engine/test/**/*.test.ts\" \"extension/test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "build": "esbuild extension/src/contentscript.ts --bundle --format=iife --target=firefox142 --outfile=extension/dist/contentscript.js",
     "lint": "npm run build && web-ext lint --config web-ext-config.mjs",
     "sign": "npm test && npm run typecheck && npm run build && web-ext sign --config web-ext-config.mjs"
   },
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@types/node": "^24.0.0",
     "esbuild": "^0.25.0",
+    "jsdom": "^31.0.1",
     "typescript": "^5.9.0",
     "web-ext": "^10.0.0"
   }

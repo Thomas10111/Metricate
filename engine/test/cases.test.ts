@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { convertExact } from '../src/converter.ts';
-import { conversionsFor, defaultOptions, findQuantities } from '../src/index.ts';
+import { conversionsFor, defaultOptions, findQuantities, metricate } from '../src/index.ts';
 import type { Conversion } from '../src/types.ts';
 import type { Case, ExpectedConversion } from './cases/case.ts';
 import { basics } from './cases/basics.ts';
@@ -108,6 +108,19 @@ function checkExact(c: Case): void {
         }
     }
 }
+
+/** Converting the converted text again changes nothing: the page watcher may see a block twice */
+function checkIdempotent(c: Case): void {
+    const options = { ...defaultOptions, ...c.options };
+    const once = metricate(c.text, options);
+    assert.equal(metricate(once, options), once, `converted twice: ${c.text}`);
+}
+
+describe('converting twice changes nothing', () => {
+    for (const [name, cases] of groups) {
+        test(name, () => cases.forEach(checkIdempotent));
+    }
+});
 
 describe('expected values are exact', () => {
     for (const [name, cases] of groups) {

@@ -130,10 +130,10 @@ joined to the unit. `engine/test/context.test.ts` tests each in both
 directions.
 
 A reason to reject a whole expression must also reject its shorter parts:
-"2 ft 7 in (0.79 m)" must not leave "2 ft" to be converted, and "D-5'.5""
-must not leave ".5"". The metric rule therefore looks past the rest of the
-imperial expression, and a number glued to the unit of a number before it is
-never a value of its own.
+"2 ft 7 in (0.79 m)" must not leave "2 ft" to be converted, "65 mph to
+75 mph (105 to 120 km/h)" must not leave "65 mph", and "D-5'.5"" must not
+leave ".5"". Such rules (metric value already given, name before the number)
+reject the expression, and every candidate overlapping it is rejected too.
 
 | Rule | Example | Decision |
 | --- | --- | --- |
@@ -198,7 +198,13 @@ heading). Inline elements such as `<sup>`, `<b>` and `<a>` are part of the
 block; block elements and `<br>` are boundaries that no token crosses. An
 offset map from each position of the block text to its text node lets the
 inserter put a value into the node where the expression ends. A
-MutationObserver handles content added later.
+superscript 2 or 3 is read as ² or ³ (same length, so positions stay the
+same). A value at the very end of a link, `<sup>` or `<sub>` goes after the
+element, so it neither becomes link text nor is raised. A MutationObserver
+reconverts the blocks that change; this relies on converting twice changing
+nothing, which a test checks for every case (the metric value already given
+is recognized). Code: `extension/src/blocks.ts`, `extension/src/page.ts`,
+tests with jsdom in `extension/test/`.
 
 ## Testing
 

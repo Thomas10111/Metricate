@@ -45,7 +45,7 @@ export const approximateWords = new Set(['about', 'approx', 'approximately', 'ar
 export const metricWords = new Set([
     'mm', 'cm', 'm', 'km', 'mg', 'g', 'kg', 't', 'ml', 'cl', 'dl', 'l', 'ha',
     'm²', 'km²', 'cm²', 'm2', 'km2', 'm³', 'km³', 'cm³', 'm3', 'km3', 'cc',
-    'pa', 'kpa', 'mpa', 'hpa', 'bar', 'kw', 'w', 'kmh', 'kph', 'celsius', 'ºc', '℃',
+    'pa', 'kpa', 'mpa', 'hpa', 'bar', 'mb', 'mbar', 'millibar', 'millibars', 'kw', 'w', 'kmh', 'kph', 'celsius', 'ºc', '℃',
     'millimetre', 'millimetres', 'millimeter', 'millimeters', 'centimetre', 'centimetres', 'centimeter', 'centimeters',
     'metre', 'metres', 'meter', 'meters', 'kilometre', 'kilometres', 'kilometer', 'kilometers',
     'gram', 'grams', 'kilogram', 'kilograms', 'tonne', 'tonnes', 'litre', 'litres', 'liter', 'liters',

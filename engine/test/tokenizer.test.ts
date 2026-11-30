@@ -27,6 +27,8 @@ const numbersIn: [text: string, numbers: [string, number][], note?: string][] = 
     ['1 1/2 to 2 cups', [['1 1/2', 1.5], ['2', 2]]],
     ['1-1/2 to 2 inches', [['1-1/2', 1.5], ['2', 2]]],
     ['cushions: 31 1/8 "', [['31 1/8', 31.125]]],
+    ['1,453 feet 8+9⁄16 inches', [['1,453', 1453], ['8+9⁄16', 8.5625]], 'Wikipedia fractions'],
+    ['about 2 and a half cups, two and a quarter miles', [['2 and a half', 2.5], ['two and a quarter', 2.25]]],
     ['Up to 7 3,5” harddrives', [['7', 7], ['3,5', 3.5]], 'a count, then a decimal comma'],
     ['sizes 8,10,12', [['8', 8], ['10', 10], ['12', 12]], 'a list, not decimal commas'],
     ['Route 66-5 miles', [['66', 66], ['5', 5]]],

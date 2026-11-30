@@ -94,7 +94,7 @@ export function tokenize(text: string): Token[] {
         const kind = singleCharKinds.find(([chars]) => chars.includes(c))?.[1] ?? 'punctuation';
         push(kind, i + c.length);
     }
-    return classifyUnitsAndKeywords(combineUnitPhrases(text, combineNumberWords(text, tokens)));
+    return classifyUnitsAndKeywords(combineUnitPhrases(text, combineAndAHalf(text, combineNumberWords(text, tokens))));
 }
 
 // ---- Numbers written with digits ----
@@ -164,7 +164,7 @@ function readMixedFraction(text: string, start: number): NumberRead | null {
     if (unicode !== null) {
         return { end: start + unicode[0].length, number: { value: unicodeFractions[unicode[1]!]!, sigFigs: 0 } };
     }
-    const separator = /^(?:[  ]|-(?=\d+\s?[/÷∕⁄]))/.exec(text.slice(start));
+    const separator = /^(?:[  ]|[-+](?=\d+\s?[/÷∕⁄]))/.exec(text.slice(start)); // 3 1/2, 1-1/2, and Wikipedia's 8+9⁄16
     if (separator === null) {
         return null;
     }
@@ -330,6 +330,25 @@ function combineNumberWords(text: string, tokens: Token[]): Token[] {
             last = make(last, scale, last.number!.value * scales[lower(scale)]!, last.number!.sigFigs);
             merged[merged.length - 1] = last;
             i += 1;
+        }
+    }
+    return merged;
+}
+
+/** “2 and a half”, “two and a quarter”: a number plus a fraction */
+function combineAndAHalf(text: string, tokens: Token[]): Token[] {
+    const merged: Token[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+        const [t, and, fraction] = [tokens[i]!, tokens[i + 1], tokens[i + 2]];
+        if (t.kind === 'number' && Number.isInteger(t.number!.value) && lower(and) === 'and'
+            && fraction?.kind === 'number' && /^an? /i.test(fraction.text) && fraction.number!.value < 1) {
+            merged.push({
+                kind: 'number', text: text.slice(t.span.start, fraction.span.end), span: { start: t.span.start, end: fraction.span.end },
+                spaceBefore: t.spaceBefore, number: { value: t.number!.value + fraction.number!.value, sigFigs: 0 },
+            });
+            i += 2;
+        } else {
+            merged.push(t);
         }
     }
     return merged;

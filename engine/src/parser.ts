@@ -142,7 +142,8 @@ function sizeRule(tokens: Token[], i: number): Quantity | null {
     const units: (UnitRead | null)[] = [];
     let k = i + 1;
     for (;;) {
-        const unit = readUnit(tokens, k, false) ?? readQuote(tokens, k);
+        const hyphenated = isHyphen(tokens[k]) && glued(tokens[k]) && glued(tokens[k + 1]) && tokens[k + 1]?.kind !== 'keyword';
+        const unit = readUnit(tokens, k, false) ?? readQuote(tokens, k) ?? (hyphenated ? readUnit(tokens, k + 1, true) : null); // 5-foot
         units.push(unit);
         if (unit !== null) {
             k = unit.next;
@@ -152,6 +153,13 @@ function sizeRule(tokens: Token[], i: number): Quantity | null {
             }
         }
         const separator = tokens[k];
+        // 13-by-5-foot
+        if (isHyphen(separator) && glued(separator) && isKeyword(tokens[k + 1], 'by') && glued(tokens[k + 1])
+            && isHyphen(tokens[k + 2]) && glued(tokens[k + 2]) && isNumber(tokens[k + 3]) && glued(tokens[k + 3])) {
+            sides.push(k + 3);
+            k += 4;
+            continue;
+        }
         if (!(isKeyword(separator, 'x') || separator?.kind === 'times' || isKeyword(separator, 'by')) || !isNumber(tokens[k + 1])) {
             break;
         }

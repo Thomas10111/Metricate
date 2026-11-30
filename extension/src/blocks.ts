@@ -1,0 +1,145 @@
+// Block reader (docs/DESIGN.md, Block reader): joins the text nodes of one
+// block of a page into one text, so the engine sees “4 mi<sup>3</sup>” or
+// “<a>12</a> inches” as one expression, and writes the metric values back
+// into the right text nodes.
+//
+// Only DOM interfaces of the given nodes are used (no window globals), so the
+// same code runs in Firefox and in tests with jsdom.
+
+import type { Insertion } from '../../engine/src/types.ts';
+
+/** Elements that continue the text around them; every other element is a boundary */
+const inlineTags = new Set([
+    'A', 'ABBR', 'B', 'BDI', 'BDO', 'CITE', 'DATA', 'DFN', 'EM', 'FONT', 'I', 'KBD', 'MARK', 'NOBR', 'Q', 'S',
+    'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TIME', 'TT', 'U', 'VAR', 'WBR', 'INS', 'DEL', 'LABEL',
+]);
+
+/** Elements whose text is never converted: code, input, editable text, text marked as not to translate */
+export const excludedSelector = [
+    'script', 'style', 'noscript', 'template', 'textarea', 'input', 'select', 'code', 'pre', 'kbd', 'samp', 'svg', 'math',
+    '[contenteditable]:not([contenteditable="false"])', '[translate="no"]', '[role="textbox"]', '.notranslate',
+].join(',');
+
+// NodeFilter and Node constants, written out so no window globals are needed
+const SHOW_ELEMENT_AND_TEXT = 0x1 | 0x4;
+const FILTER_ACCEPT = 1;
+const FILTER_REJECT = 2;
+const TEXT_NODE = 3;
+
+export interface Piece {
+    node: Text;
+    /** Position of the node's text in the block text */
+    start: number;
+}
+
+export interface Block {
+    pieces: Piece[];
+    /** The joined text, with a superscript 2 or 3 written as ² or ³ (same length, so positions match) */
+    text: string;
+}
+
+const isInline = (el: Element): boolean => inlineTags.has(el.tagName.toUpperCase());
+
+/** The text blocks inside root, in document order. Excluded elements and block boundaries split blocks. */
+export function textBlocks(root: Element): Block[] {
+    const doc = root.ownerDocument;
+    const blocks: Block[] = [];
+    let current: Block = { pieces: [], text: '' };
+    const flush = () => {
+        if (current.pieces.length > 0) {
+            blocks.push(current);
+        }
+        current = { pieces: [], text: '' };
+    };
+    // an excluded element is skipped with its content, and is a boundary: “5 ft <code>x</code> 7 ft” is two blocks
+    let skippedExcluded = false;
+    const walker = doc.createTreeWalker(root, SHOW_ELEMENT_AND_TEXT, {
+        acceptNode: node => {
+            if (node.nodeType !== TEXT_NODE && (node as Element).matches(excludedSelector)) {
+                skippedExcluded = true;
+                return FILTER_REJECT;
+            }
+            return FILTER_ACCEPT;
+        },
+    });
+    // a boundary before every element that is not inline (a paragraph, a <br>, a table cell, an excluded element)
+    let previousText: Text | null = null;
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        if (skippedExcluded) {
+            flush();
+            skippedExcluded = false;
+        }
+        if (node.nodeType !== TEXT_NODE) {
+            if (!isInline(node as Element)) {
+                flush();
+            }
+            continue;
+        }
+        const text = node as Text;
+        // leaving a block element also ends the block: <p>a</p>b
+        if (previousText !== null && blockOf(text) !== blockOf(previousText)) {
+            flush();
+        }
+        previousText = text;
+        current.pieces.push({ node: text, start: current.text.length });
+        current.text += superscript(text);
+    }
+    flush();
+    return blocks;
+}
+
+/** The nearest ancestor that is not inline */
+export function blockOf(node: Node): Element | null {
+    let el = node.nodeType === TEXT_NODE ? node.parentElement : node as Element;
+    while (el !== null && isInline(el)) {
+        el = el.parentElement;
+    }
+    return el;
+}
+
+/** A superscript 2 or 3 as ² or ³, so “mi<sup>3</sup>” reads as “mi³”; other text as it is */
+function superscript(text: Text): string {
+    const parent = text.parentElement;
+    if (parent?.tagName.toUpperCase() === 'SUP' && (text.data === '2' || text.data === '3')) {
+        return text.data === '2' ? '²' : '³';
+    }
+    return text.data;
+}
+
+/** The element the value goes after, when the position is at the very end of a link, <sup> or <sub>:
+ *  the value should not become part of a link's text, nor be raised or lowered */
+function closingElement(node: Text, offset: number): Element | null {
+    if (offset !== node.data.length) {
+        return null;
+    }
+    const el = node.parentElement?.closest('a, sup, sub') ?? null;
+    if (el === null || blockOf(el) !== blockOf(node)) {
+        return null;
+    }
+    // only when the node is the last text in that element
+    let last: Node | null = el;
+    while (last !== null && last.lastChild !== null) {
+        last = last.lastChild;
+    }
+    return last === node ? el : null;
+}
+
+/** Write insertions (positions in block.text) into the text nodes. A value never goes inside a link, <sup> or <sub>. */
+export function applyToBlock(block: Block, insertions: Insertion[]): void {
+    // from the end, so earlier positions stay valid
+    for (const insertion of [...insertions].sort((a, b) => b.at - a.at)) {
+        // the node that holds the character before the position
+        const piece = [...block.pieces].reverse().find(p => p.start < insertion.at) ?? block.pieces[0];
+        if (piece === undefined) {
+            continue;
+        }
+        const node = piece.node;
+        const offset = insertion.at - piece.start;
+        const closing = closingElement(node, offset);
+        if (closing !== null) {
+            closing.after(node.ownerDocument.createTextNode(insertion.text)); // after mi<sup>3</sup> or <a>inches</a>
+        } else {
+            node.insertData(offset, insertion.text);
+        }
+    }
+}

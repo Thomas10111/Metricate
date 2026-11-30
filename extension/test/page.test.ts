@@ -1,0 +1,72 @@
+// Block reader and page conversion, on HTML in jsdom.
+
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { JSDOM } from 'jsdom';
+import { defaultOptions } from '../../engine/src/index.ts';
+import { textBlocks } from '../src/blocks.ts';
+import { convertElement } from '../src/page.ts';
+
+/** innerHTML writes the no-break space before the unit as &nbsp; */
+const NBSP = '&nbsp;';
+
+function body(html: string): HTMLElement {
+    return new JSDOM(`<!doctype html><body>${html}</body>`).window.document.body;
+}
+
+/** Convert the HTML and return the body's HTML */
+function converted(html: string): string {
+    const b = body(html);
+    convertElement(b, defaultOptions);
+    return b.innerHTML;
+}
+
+describe('block reader', () => {
+    test('inline elements join, block elements and <br> split', () => {
+        const blocks = textBlocks(body('<p>a <b>12</b> <a href="#">inches</a></p><p>3 ft<br>4 ft</p><div>x<p>y</p>z</div>'));
+        assert.deepEqual(blocks.map(b => b.text), ['a 12 inches', '3 ft', '4 ft', 'x', 'y', 'z']);
+    });
+    test('a superscript 2 or 3 reads as ² or ³', () => {
+        assert.deepEqual(textBlocks(body('<p>4 mi<sup>3</sup> and 2 ft<sup>2</sup>, note<sup>12</sup></p>')).map(b => b.text), ['4 mi³ and 2 ft², note12']);
+    });
+    test('excluded elements are skipped and split blocks', () => {
+        const html = '<p>5 ft <code>6 ft</code> 7 ft</p><textarea>8 ft</textarea><div contenteditable>9 ft</div>'
+            + '<span translate="no">1 ft</span><span class="notranslate">2 ft</span><span role="textbox">3 ft</span><script>var x = "4 ft"</script>';
+        assert.deepEqual(textBlocks(body(html)).map(b => b.text.trim()), ['5 ft', '7 ft']);
+    });
+});
+
+describe('page conversion', () => {
+    test('a plain paragraph', () => {
+        assert.equal(converted('<p>a 6 ft wall</p>'), `<p>a 6 ft (1.83${NBSP}m) wall</p>`);
+    });
+    test('number and unit in different elements; the value goes after a link, not into its text', () => {
+        assert.equal(converted('<p>a <b>12</b> <a href="#">inches</a> board</p>'), `<p>a <b>12</b> <a href="#">inches</a> (30.5${NBSP}cm) board</p>`);
+    });
+    test('inside a link when the expression ends inside it', () => {
+        assert.equal(converted('<p><a href="#">a 6 ft wall</a></p>'), `<p><a href="#">a 6 ft (1.83${NBSP}m) wall</a></p>`);
+    });
+    test('cubic miles written with <sup>: the value goes after the superscript, not inside it', () => {
+        assert.equal(converted('<p>about 4 mi<sup>3</sup> of water</p>'), `<p>about 4 mi<sup>3</sup> (16.7${NBSP}km³) of water</p>`);
+    });
+    test('the metric value already on the page, split over elements', () => {
+        const html = '<p>About 3,100 mi<sup>3</sup> (12,900 km<sup>3</sup>) of water</p>';
+        assert.equal(converted(html), html);
+    });
+    test('a block boundary is never crossed', () => {
+        assert.equal(converted('<p>12</p><p>inches</p>'), '<p>12</p><p>inches</p>');
+    });
+    test('code and editable text stay as they are', () => {
+        const html = '<p>run <code>sleep 5 ft</code></p><div contenteditable="true">6 ft</div>';
+        assert.equal(converted(html), html);
+    });
+    test('several values in one block land in the right nodes', () => {
+        assert.equal(converted('<li>Low: <b>54 °F</b>, High: <b>59 °F</b></li>'), `<li>Low: <b>54 °F (12${NBSP}°C)</b>, High: <b>59 °F (15${NBSP}°C)</b></li>`);
+    });
+    test('converting twice changes nothing more', () => {
+        const html = '<p>a 6 ft wall, 3-5 lbs, 4 mi<sup>3</sup>, 98.6°F, 3 x 4 ft, 44/44/43 mpg, 60 mph, -500 to 2,000 ft, 5 acres</p>';
+        const once = converted(html);
+        assert.equal(converted(once), once);
+        assert.notEqual(once, html);
+    });
+});

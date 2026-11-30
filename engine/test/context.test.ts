@@ -75,6 +75,25 @@ describe('context rules', () => {
     });
 });
 
+describe('found on real pages (block reader smoke test)', () => {
+    const cases: [text: string, expected: string, note: string][] = [
+        ['1,453 feet 8+9⁄16 inches (443.092 m) tall', '1,453 feet 8+9⁄16 inches (443.092 m) tall', 'Wikipedia writes fractions as 8+9⁄16'],
+        ["the 747's first flight", "the 747's first flight", 'a quote before s is an apostrophe'],
+        ["East 60's and 70's", "East 60's and 70's", 'a quote before s is an apostrophe'],
+        ['the 747-200F and 747-8F', 'the 747-200F and 747-8F', 'a lone F glued to a model number'],
+        ['Boeing 747-128 F-BPVJ', 'Boeing 747-128 F-BPVJ', 'F starts a registration'],
+        ['water boils at 212 F.', `water boils at 212 F (100${NBSP}°C).`, 'a lone F with a space is Fahrenheit'],
+        ['a range of 5,000 nautical miles (9,300 km; 5,800 mi)', 'a range of 5,000 nautical miles (9,300 km; 5,800 mi)', 'metric before a semicolon'],
+        ['about 2 and a half cups', `about 2 and a half cups (590${NBSP}mL)`, '2 and a half'],
+        ['a 13-by-5-foot flag', `a 13-by-5-foot (4 × 1.52${NBSP}m) flag`, 'a size written with hyphens'],
+        ['the Four Mile Trail', 'the Four Mile Trail', 'a name'],
+        ['Barometer 30.00 in (1016.3 mb)', 'Barometer 30.00 in (1016.3 mb)', 'millibars are metric'],
+    ];
+    for (const [text, expected, note] of cases) {
+        test(`${text} (${note})`, () => assert.equal(metricate(text), expected));
+    }
+});
+
 describe('found while writing the rules', () => {
     test('heights: 7-foot-2', () => assert.equal(metricate('the 7-foot-2 center'), `the 7-foot-2 (2.2${NBSP}m) center`));
     test('abbreviation dots: 6 ft. 2 in. tall', () => assert.equal(metricate('He is 6 ft. 2 in. tall'), `He is 6 ft. 2 in. (1.88${NBSP}m) tall`));

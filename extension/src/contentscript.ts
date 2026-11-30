@@ -1,38 +1,60 @@
-// Content script: reads the page, asks the engine where metric values go, and
-// writes them into the text nodes. All conversion logic lives in the engine.
-//
-// Planned (docs/DESIGN.md, step "block reader"): join the text nodes of a block
-// element with an offset map, so “mi<sup>3</sup>” is read as one quantity, and
-// watch for new content with a MutationObserver. For now each text node is
-// handled on its own.
+// Content script: converts the page once it has loaded, then watches for
+// content added or changed later (pages that load as you scroll, pages built
+// with JavaScript) and converts the blocks it touches. All conversion logic is
+// in the engine; reading and writing the page is in blocks.ts and page.ts.
 
-import { defaultOptions, insertionsFor, applyInsertions } from '../../engine/src/index.ts';
+import { defaultOptions } from '../../engine/src/index.ts';
+import { blockOf } from './blocks.ts';
+import { convertElement } from './page.ts';
 
-const skippedElements = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE', 'NOSCRIPT']);
+const options = defaultOptions;
 
-function shouldSkip(node: Text): boolean {
-    for (let el = node.parentElement; el !== null; el = el.parentElement) {
-        if (skippedElements.has(el.tagName) || el.isContentEditable || el.getAttribute('translate') === 'no') {
-            return true;
+/** Elements whose content changed and waits to be converted */
+const pending = new Set<Element>();
+let scheduled = false;
+
+const observer = new MutationObserver(mutations => {
+    for (const m of mutations) {
+        if (m.type === 'characterData') {
+            const block = blockOf(m.target);
+            if (block !== null) pending.add(block);
+        } else {
+            for (const node of m.addedNodes) {
+                const block = node.nodeType === Node.ELEMENT_NODE ? node as Element : blockOf(node);
+                if (block !== null) pending.add(block);
+            }
         }
     }
-    return false;
+    if (pending.size > 0 && !scheduled) {
+        scheduled = true;
+        setTimeout(convertPending, 200); // wait until the page has finished a burst of changes
+    }
+});
+
+function watch(): void {
+    observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 }
 
-function convertTextNodes(root: Node): void {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode() as Text | null; node !== null; node = walker.nextNode() as Text | null) {
-        const text = node.data;
-        if (!/\d|[¼½¾⅓⅔⅛⅜⅝⅞]/.test(text) || shouldSkip(node)) {
-            continue;
-        }
-        const insertions = insertionsFor(text, defaultOptions);
-        if (insertions.length > 0) {
-            node.data = applyInsertions(text, insertions);
+/** Convert without reacting to our own changes */
+function convertQuietly(roots: Iterable<Element>): void {
+    observer.disconnect();
+    for (const root of roots) {
+        if (root.isConnected) {
+            convertElement(root, options);
         }
     }
+    observer.takeRecords();
+    watch();
+}
+
+function convertPending(): void {
+    scheduled = false;
+    // an element inside another pending one is converted with it
+    const roots = [...pending].filter(el => ![...pending].some(other => other !== el && other.contains(el)));
+    pending.clear();
+    convertQuietly(roots);
 }
 
 if (document.body !== null) { // XML and SVG documents have no body
-    convertTextNodes(document.body);
+    convertQuietly([document.body]);
 }
