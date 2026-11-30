@@ -16,8 +16,8 @@ export interface Span {
 // be feet or inches or a quotation mark.
 export type TokenKind =
     | 'number'      // 14, 2,990, 10 000, 3,5, .5, -5, ½, 1 1/2, 1-1/2, 1.5e3, two, a half, 332.5 million
-    | 'unit'        // ft, feet, foot, ′, ″, mi, lb, °F, mpg (never a quote character)
-    | 'keyword'     // to, and, between, from, per, by, up to, square, cubic
+    | 'unit'        // ft, feet, foot, ′, ″, mi, lb, °F, degrees F, fl oz, mph, ft² (never a quote character)
+    | 'keyword'     // to, and, between, from, per, by, up, square (sq, sq.), cubic (cu, cu.), x
     | 'word'        // any other word
     | 'dash'        // - – — − (range, hyphen or minus: decided by the parser)
     | 'slash'       // / (fraction, list or "per": decided by the tokenizer for fractions, else the parser)
@@ -36,8 +36,13 @@ export interface Token {
     span: Span;
     /** Set for kind 'number' */
     number?: ParsedNumber;
-    /** Set for kind 'unit' */
+    /** Set for kind 'unit'; also set on a word that is only sometimes a unit (“in”, “stone”,
+     *  “second”, “F”): a possible reading that the context rules accept only with evidence */
     unit?: UnitId;
+    /** 2 or 3 when written with the unit: ft², in³, ft2, sqft */
+    power?: number;
+    /** Set for kind 'keyword', in normal form: sq and square are both 'square' */
+    keyword?: Keyword;
     /** Whitespace between the previous token and this one */
     spaceBefore: boolean;
 }
@@ -60,7 +65,11 @@ export type UnitId =
     | 'fahrenheit'
     | 'hour' | 'minute' | 'second'
     | 'horsepower'
+    | 'mph'
     | 'mpg';
+
+/** Words the parser rules use */
+export type Keyword = 'to' | 'and' | 'between' | 'from' | 'per' | 'by' | 'up' | 'square' | 'cubic' | 'x';
 
 /** One factor of a compound unit: pounds per square inch is [{pound, 1}, {inch, -2}] */
 export interface UnitTerm {

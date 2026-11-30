@@ -1,14 +1,15 @@
 // Tokenizer: splits block text into tokens with positions (docs/DESIGN.md).
 //
-// Numbers are complete: every written form becomes one number token with its
-// value and significant figures. Units and keywords are not recognized yet;
-// they come out as words or punctuation for now.
+// Every written form of a number becomes one number token with its value and
+// significant figures; units, unit symbols and keywords get their own tokens
+// (spellings in units.ts).
 //
 // The tokenizer settles what can be settled from the characters alone (is
 // "2 10" one number or two?) and leaves the rest to the parser and the
-// context rules (is this dash a range or a minus sign?).
+// context rules (is this dash a range or a minus sign? is this “in” inches?).
 
 import type { ParsedNumber, Token, TokenKind } from './types.ts';
+import { areaVolumeWords, degreeSigns, degreeWords, keywords, possibleUnitWords, unitSymbols, unitWords } from './units.ts';
 
 const unicodeFractions: Record<string, number> = {
     '¼': 1 / 4, '½': 1 / 2, '¾': 3 / 4, '⅐': 1 / 7, '⅑': 1 / 9, '⅒': 1 / 10,
@@ -92,7 +93,7 @@ export function tokenize(text: string): Token[] {
         const kind = singleCharKinds.find(([chars]) => chars.includes(c))?.[1] ?? 'punctuation';
         push(kind, i + c.length);
     }
-    return combineNumberWords(text, tokens);
+    return classifyUnitsAndKeywords(combineUnitPhrases(text, combineNumberWords(text, tokens)));
 }
 
 // ---- Numbers written with digits ----
@@ -331,4 +332,88 @@ function combineNumberWords(text: string, tokens: Token[]): Token[] {
         }
     }
     return merged;
+}
+
+// ---- Units and keywords ----
+
+/** Merge units written as several tokens: °F, ° F, degrees F, deg Fahrenheit, fl oz, fl. oz, fluid ounces, ′′; and sq. or cu. with its dot */
+function combineUnitPhrases(text: string, tokens: Token[]): Token[] {
+    const merged: Token[] = [];
+    const make = (from: Token, to: Token, kind: TokenKind): Token => ({
+        kind,
+        text: text.slice(from.span.start, to.span.end),
+        span: { start: from.span.start, end: to.span.end },
+        spaceBefore: from.spaceBefore,
+    });
+    for (let i = 0; i < tokens.length; i++) {
+        const t = tokens[i]!;
+        const next = tokens[i + 1];
+        const word = t.kind === 'word' ? t.text.toLowerCase() : '';
+        // a dot glued to an abbreviation: fl. oz, sq. ft
+        const dotted = next?.kind === 'punctuation' && next.text === '.' && !next.spaceBefore;
+        const afterAbbreviation = dotted ? tokens[i + 2] : next;
+        const afterWord = afterAbbreviation?.kind === 'word' ? afterAbbreviation.text : '';
+
+        if (degreeSigns.has(t.text) && next?.kind === 'word' && next.text === 'F') {
+            merged.push({ ...make(t, next, 'unit'), unit: 'fahrenheit' }); // °F, ° F, ºF
+            i += 1;
+        } else if (degreeWords.has(word) && next?.kind === 'word' && (next.text === 'F' || next.text.toLowerCase() === 'fahrenheit')) {
+            merged.push({ ...make(t, next, 'unit'), unit: 'fahrenheit' }); // degrees F, degrees Fahrenheit
+            i += 1;
+        } else if (word === 'fl' && /^(oz|ounces?)$/i.test(afterWord)) {
+            merged.push({ ...make(t, afterAbbreviation!, 'unit'), unit: 'fluidOunce' }); // fl oz, fl. oz
+            i += dotted ? 2 : 1;
+        } else if (word === 'fluid' && /^(oz|ounces?)$/i.test(next?.kind === 'word' ? next.text : '')) {
+            merged.push({ ...make(t, next!, 'unit'), unit: 'fluidOunce' }); // fluid ounces
+            i += 1;
+        } else if ((word === 'sq' || word === 'cu') && dotted) {
+            merged.push({ ...make(t, next!, 'keyword'), keyword: word === 'sq' ? 'square' : 'cubic' }); // sq. ft
+            i += 1;
+        } else if (t.text === '′' && next?.text === '′' && !next.spaceBefore) {
+            merged.push({ ...make(t, next, 'unit'), unit: 'inch' }); // ′′ written for ″
+            i += 1;
+        } else {
+            merged.push(t);
+        }
+    }
+    return merged;
+}
+
+/** Mark single tokens that are units, possible units or keywords */
+function classifyUnitsAndKeywords(tokens: Token[]): Token[] {
+    for (const t of tokens) {
+        if (t.kind === 'punctuation' && unitSymbols[t.text] !== undefined) {
+            t.kind = 'unit';
+            t.unit = unitSymbols[t.text]!;
+            continue;
+        }
+        if (t.kind !== 'word') {
+            continue;
+        }
+        const word = t.text.toLowerCase();
+        const powered = /^(\p{L}+)([²³23])$/u.exec(word); // ft², in³, ft2
+        const base = powered?.[1] ?? '';
+        if (unitWords[word] !== undefined) {
+            t.kind = 'unit';
+            t.unit = unitWords[word]!;
+        } else if (t.text === 'ºF') {
+            t.kind = 'unit'; // º is a letter in Unicode, so ºF is read as one word
+            t.unit = 'fahrenheit';
+        } else if (powered !== null && (unitWords[base] ?? possibleUnitWords[base]) !== undefined) {
+            t.kind = 'unit';
+            t.unit = (unitWords[base] ?? possibleUnitWords[base])!;
+            t.power = powered[2] === '²' || powered[2] === '2' ? 2 : 3;
+        } else if (areaVolumeWords[word] !== undefined) {
+            t.kind = 'unit';
+            [t.unit, t.power] = areaVolumeWords[word]!;
+        } else if (keywords[word] !== undefined) {
+            t.kind = 'keyword';
+            t.keyword = keywords[word]!;
+        } else if (possibleUnitWords[word] !== undefined) {
+            t.unit = possibleUnitWords[word]!; // stays a word: “in”, “stone”, “second”
+        } else if (t.text === 'F') {
+            t.unit = 'fahrenheit'; // 212 F, but also a grade or a name
+        }
+    }
+    return tokens;
 }

@@ -1,0 +1,59 @@
+// How units and keywords are written. All lookups are in lower case, except
+// where a capital matters (F for Fahrenheit).
+
+import type { Keyword, UnitId } from './types.ts';
+
+/** Words that are units when they follow a number */
+export const unitWords: Record<string, UnitId> = {
+    inch: 'inch', inches: 'inch',
+    foot: 'foot', feet: 'foot', ft: 'foot',
+    yard: 'yard', yards: 'yard', yd: 'yard', yds: 'yard',
+    mile: 'mile', miles: 'mile', mi: 'mile',
+    ounce: 'ounce', ounces: 'ounce', oz: 'ounce',
+    pound: 'pound', pounds: 'pound', lb: 'pound', lbs: 'pound',
+    cup: 'cup', cups: 'cup',
+    pint: 'pint', pints: 'pint',
+    quart: 'quart', quarts: 'quart', qt: 'quart', qts: 'quart',
+    gallon: 'gallon', gallons: 'gallon', gal: 'gallon', gals: 'gallon',
+    teaspoon: 'teaspoon', teaspoons: 'teaspoon', tsp: 'teaspoon', tsps: 'teaspoon',
+    tablespoon: 'tablespoon', tablespoons: 'tablespoon', tbsp: 'tablespoon', tbsps: 'tablespoon',
+    acre: 'acre', acres: 'acre',
+    fahrenheit: 'fahrenheit', fahrenheits: 'fahrenheit',
+    horsepower: 'horsepower', hp: 'horsepower', bhp: 'horsepower',
+    mph: 'mph',
+    mpg: 'mpg',
+};
+
+/** Words that are more often something else; a unit only with evidence (docs/DESIGN.md, context rules) */
+export const possibleUnitWords: Record<string, UnitId> = {
+    in: 'inch',
+    stone: 'stone', stones: 'stone',
+    hour: 'hour', hours: 'hour', hr: 'hour', hrs: 'hour',
+    minute: 'minute', minutes: 'minute', min: 'minute', mins: 'minute',
+    second: 'second', seconds: 'second', sec: 'second', secs: 'second',
+};
+
+/** Unit symbols that are one character */
+export const unitSymbols: Record<string, UnitId> = {
+    '′': 'foot', // prime; also arcminutes after a degree sign, which the context rules handle
+    '″': 'inch', // double prime
+    '℉': 'fahrenheit',
+};
+
+/** Units written as one word with the area or volume in it: sqft, cuft */
+export const areaVolumeWords: Record<string, [UnitId, number]> = {
+    sqft: ['foot', 2], sqin: ['inch', 2], sqyd: ['yard', 2], sqmi: ['mile', 2],
+    cuft: ['foot', 3], cuin: ['inch', 3], cuyd: ['yard', 3], cumi: ['mile', 3],
+};
+
+export const keywords: Record<string, Keyword> = {
+    to: 'to', and: 'and', between: 'between', from: 'from', per: 'per', by: 'by', up: 'up',
+    square: 'square', sq: 'square',
+    cubic: 'cubic', cu: 'cubic',
+    x: 'x',
+};
+
+/** Words for degrees before F or Fahrenheit: 212 degrees F */
+export const degreeWords = new Set(['degree', 'degrees', 'deg']);
+/** Degree signs before F: °F, ºF (the masculine ordinal º is often used as a degree sign) */
+export const degreeSigns = new Set(['°', 'º']);
