@@ -12,3 +12,7 @@ test('insertions are applied at positions of the original text', () => {
         '7 ft (2.13 m) and 2 lb (0.91 kg)',
     );
 });
+
+test('insertions at the same position keep their order', () => {
+    assert.equal(applyInsertions('ab', [{ at: 1, text: 'X' }, { at: 1, text: 'Y' }]), 'aXYb');
+});

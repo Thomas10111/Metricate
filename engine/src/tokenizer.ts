@@ -45,6 +45,9 @@ interface NumberRead {
 
 /** Split text into tokens */
 export function tokenize(text: string): Token[] {
+    // Read from a copy with full-width digits (０ to ９, used on Chinese and Japanese pages) as ASCII
+    // digits. Each is one UTF-16 unit, like its replacement, so positions stay the same.
+    const scan = text.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
     const tokens: Token[] = [];
     let i = 0;
     let spaceBefore = false;
@@ -59,24 +62,29 @@ export function tokenize(text: string): Token[] {
     };
 
     while (i < text.length) {
-        const c = text[i]!;
+        const c = String.fromCodePoint(scan.codePointAt(i)!); // a whole character, also outside the BMP (𝟭, emoji)
         if (isSpace(c)) {
             spaceBefore = true;
-            i++;
+            i += c.length;
             continue;
         }
-        const number = readNumber(text, i);
+        const ordinal = /^\d+(?:st|nd|rd|th)(?![\p{L}\p{N}])/iu.exec(scan.slice(i));
+        if (ordinal !== null) {
+            push('word', i + ordinal[0].length); // 1st, 25th: a position, not a quantity
+            continue;
+        }
+        const number = readNumber(scan, i);
         if (number !== null) {
             push('number', number.end, number.number);
             continue;
         }
         if (isDigit(c)) {
             // digits that are not a number, such as a version or a date: 1.2.3, 29.11.2026
-            push('word', i + /^[\d.]+/.exec(text.slice(i))![0].length);
+            push('word', i + /^[\d.]+/.exec(scan.slice(i))![0].length);
             continue;
         }
         wordPattern.lastIndex = i;
-        const word = wordPattern.exec(text);
+        const word = wordPattern.exec(scan);
         if (word !== null) {
             push('word', i + word[0].length);
             continue;
@@ -132,7 +140,7 @@ function readAsciiFraction(text: string, start: number): NumberRead | null {
     if (fractionSlashes.includes(text[start - 1] ?? 'x') || isDigit(text[start - 1])) {
         return null;
     }
-    const match = /^(\d{1,3})\s?[/÷∕⁄]\s?(\d{1,3})(?![\d.,]\d)/.exec(text.slice(start));
+    const match = /^(\d{1,3})\s?[/÷∕⁄]\s?(\d{1,3})(?!\d)(?![.,]\d)/.exec(text.slice(start));
     if (match === null) {
         return null;
     }
@@ -214,8 +222,8 @@ function readDecimal(text: string, start: number): DecimalRead | null {
         digits += '.' + decimals;
         i += 1 + decimals.length;
         isInteger = false;
-    } else if (separator === null && text[i] === ',') {
-        // decimal comma: “3,5”, but not in a list such as “8,10,12”
+    } else if (separator === null && lead.length >= 1 && lead.length <= 3 && text[i] === ',') {
+        // decimal comma: “3,5”, but not in a list such as “8,10,12”, nor after a year: “In 2023,45 people”
         const decimals = /^\d{1,2}(?!\d)/.exec(text.slice(i + 1))?.[0];
         const inList = /^,\d/.test(text.slice(i + 1 + (decimals?.length ?? 0))) || (text[start - 1] === ',' && isDigit(text[start - 2]));
         if (decimals !== undefined && !inList) {

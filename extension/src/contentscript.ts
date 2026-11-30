@@ -33,4 +33,6 @@ function convertTextNodes(root: Node): void {
     }
 }
 
-convertTextNodes(document.body);
+if (document.body !== null) { // XML and SVG documents have no body
+    convertTextNodes(document.body);
+}

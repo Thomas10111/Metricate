@@ -28,14 +28,16 @@ export function insertionsFor(_text: string, _options: Options = defaultOptions)
     return [];
 }
 
-/** Apply insertions to the text; later insertions must not shift earlier ones, so apply from the end */
+/** Apply insertions to the text at positions of the original text; several at one position keep their order */
 export function applyInsertions(text: string, insertions: readonly Insertion[]): string {
-    const sorted = [...insertions].sort((a, b) => b.at - a.at);
-    let result = text;
+    const sorted = [...insertions].sort((a, b) => a.at - b.at);
+    let result = '';
+    let from = 0;
     for (const { at, text: inserted } of sorted) {
-        result = result.slice(0, at) + inserted + result.slice(at);
+        result += text.slice(from, at) + inserted;
+        from = at;
     }
-    return result;
+    return result + text.slice(from);
 }
 
 /** Convenience for tests: the text with all metric values inserted */

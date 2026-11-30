@@ -48,6 +48,12 @@ const numbersIn: [text: string, numbers: [string, number][], note?: string][] = 
     ['It is a nice day', [], '“a” alone is not a number'],
     ['North of Forty-Second St.', [], 'an ordinal street name'],
     ['on Forty-Third Street', [], 'not 40 × 1/3'],
+    ['3/1000 in', [['3', 3], ['1000', 1000]], 'not 3/100 followed by 0'],
+    ['In 2023,45 people', [['2023', 2023], ['45', 45]], 'no decimal comma after four digits'],
+    ['a 1st floor and the 25th mile', [], 'ordinals are positions, not quantities'],
+    ['２０ ft', [['２０', 20]], 'full-width digits'],
+    ['size 𝟭𝟮 ft, 😀 5 ft', [['5', 5]], 'characters outside the BMP are not split'],
+    ['v2.0.1', [['0.1', 0.1]], 'known limitation: a version after a letter is read as 0.1'],
 ];
 
 const significantFigures: [text: string, sigFigs: number][] = [
