@@ -1,0 +1,82 @@
+// Context rules: each rule in both directions, as the text a reader sees.
+// The cases in engine/test/cases/ cover the rules too; these are the
+// sentences written while building them.
+
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { ruleNames } from '../src/context.ts';
+import { metricate } from '../src/index.ts';
+
+const NBSP = ' ';
+
+const byRule: [rule: string, text: string, expected: string][] = [
+    ['name before the number', 'the F-16 ft', 'the F-16 ft'],
+    ['name before the number', "D-5'.5\"", "D-5'.5\""],
+    ['name before the number', 'Route 66-5 miles', `Route 66-5 miles (8${NBSP}km)`],
+
+    ['currency before the number', 'rates of $5 per foot', 'rates of $5 per foot'],
+    ['currency before the number', 'a $5 bag of 2 lbs', `a $5 bag of 2 lbs (910${NBSP}g)`],
+
+    ['arcminutes', 'parallel 54°40′ north', 'parallel 54°40′ north'],
+    ['arcminutes', 'a 40′ yacht', `a 40′ (12.2${NBSP}m) yacht`],
+
+    ['metric value already given', '2 ft 7 in (0.79 m)', '2 ft 7 in (0.79 m)'],
+    ['metric value already given', 'it is 62 miles (100 km) away', 'it is 62 miles (100 km) away'],
+    ['metric value already given', 'it is 100 km (62 miles) away', 'it is 100 km (62 miles) away'],
+    ['metric value already given', '(300 m/984 ft and taller)', '(300 m/984 ft and taller)'],
+    ['metric value already given', '860 miles (about 1,385 kilometers)', '860 miles (about 1,385 kilometers)'],
+    ['metric value already given', 'heat to 325°F (160°C)', 'heat to 325°F (160°C)'],
+    ['metric value already given', 'a 62 mile (long) trail', `a 62 mile (100${NBSP}km) (long) trail`],
+    ['metric value already given', '3 to 5 ft (1 to 1.5 m)', '3 to 5 ft (1 to 1.5 m)'],
+    ['metric value already given', '2 x 4 ft (0.6 x 1.2 m)', '2 x 4 ft (0.6 x 1.2 m)'],
+    ['metric value already given', 'a box of 5 ft and 10 lbs (4.5 kg)', `a box of 5 ft (1.52${NBSP}m) and 10 lbs (4.5 kg)`],
+
+    ['temperature difference', 'temperatures rose by 5°F overnight', `temperatures rose by 5°F (2.8${NBSP}°C) overnight`],
+    ['temperature difference', 'by up to 15°F', `by up to 15°F (8.3${NBSP}°C)`],
+    ['temperature difference', 'it is 5°F warmer today', `it is 5°F (2.8${NBSP}°C) warmer today`],
+    ['temperature difference', 'a rise of 10°F', `a rise of 10°F (5.6${NBSP}°C)`],
+    ['temperature difference', 'heat the oven to 350°F', `heat the oven to 350°F (177${NBSP}°C)`],
+    ['temperature difference', 'from 250°F up to 450°F', `from 250°F (121${NBSP}°C) up to 450°F (232${NBSP}°C)`],
+    ['temperature difference', 'temperatures 5°F above normal', `temperatures 5°F (2.8${NBSP}°C) above normal`],
+    ['temperature difference', 'it was 20°F below zero', `it was 20°F (−29${NBSP}°C) below zero`],
+
+    ['quote as feet or inches', 'a 12" pizza', `a 12" (30.5${NBSP}cm) pizza`],
+    ['quote as feet or inches', 'is 6\' 2" tall', `is 6' 2" (1.88${NBSP}m) tall`],
+    ['quote as feet or inches', 'he has ‘north of 15’ votes', 'he has ‘north of 15’ votes'],
+    ['quote as feet or inches', "it said 'only 5' on the box", "it said 'only 5' on the box"],
+    ['quote as feet or inches', 'Back in the ‘90s we built a 6’ fence', `Back in the ‘90s we built a 6’ (1.83${NBSP}m) fence`],
+    ['quote as feet or inches', 'Linux Mint 20.2 "Uma"', 'Linux Mint 20.2 "Uma"'],
+
+    ['evidence for a possible unit', 'a board 3 in wide', `a board 3 in (7.6${NBSP}cm) wide`],
+    ['evidence for a possible unit', 'about 15 in of rain fell', `about 15 in (38${NBSP}cm) of rain fell`],
+    ['evidence for a possible unit', '2 in in diameter', `2 in (5.1${NBSP}cm) in diameter`],
+    ['evidence for a possible unit', 'a 3 in. thick slab', `a 3 in. (7.6${NBSP}cm) thick slab`],
+    ['evidence for a possible unit', 'a pipe of 3 in.', `a pipe of 3 in (7.6${NBSP}cm).`],
+    ['evidence for a possible unit', 'born in 1948 in the year of the dragon', 'born in 1948 in the year of the dragon'],
+    ['evidence for a possible unit', 'a 1 in 10 chance', 'a 1 in 10 chance'],
+    ['evidence for a possible unit', 'the 10 stone wall', 'the 10 stone wall'],
+    ['evidence for a possible unit', 'he weighs 10 stone', `he weighs 10 stone (64${NBSP}kg)`],
+    ['evidence for a possible unit', 'a 10 stone wall', 'a 10 stone wall'],
+    ['evidence for a possible unit', 'a 55 in TV', `a 55 in (140${NBSP}cm) TV`],
+
+    ['word joined to the unit', 'a 6-foot-tall man', `a 6-foot-tall (1.83${NBSP}m) man`],
+    ['word joined to the unit', 'and 53 in-flight accidents', 'and 53 in-flight accidents'],
+    ['word joined to the unit', '163 lb-ft of torque', '163 lb-ft of torque'],
+];
+
+describe('context rules', () => {
+    for (const [rule, text, expected] of byRule) {
+        test(`${rule}: ${text}`, () => {
+            assert.equal(metricate(text), expected);
+        });
+    }
+    test('every rule has tests', () => {
+        assert.deepEqual([...new Set(byRule.map(([rule]) => rule))].sort(), [...ruleNames].sort());
+    });
+});
+
+describe('found while writing the rules', () => {
+    test('heights: 7-foot-2', () => assert.equal(metricate('the 7-foot-2 center'), `the 7-foot-2 (2.2${NBSP}m) center`));
+    test('abbreviation dots: 6 ft. 2 in. tall', () => assert.equal(metricate('He is 6 ft. 2 in. tall'), `He is 6 ft. 2 in. (1.88${NBSP}m) tall`));
+    test('a full stop after an abbreviation', () => assert.equal(metricate('It weighs 5 lb. Then'), `It weighs 5 lb (2.27${NBSP}kg). Then`));
+});

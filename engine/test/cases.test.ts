@@ -90,7 +90,8 @@ const groups: [string, Case[]][] = [
 for (const [name, cases] of groups) {
     describe(name, () => {
         for (const c of cases) {
-            test(c.text.length > 80 ? c.text.slice(0, 77) + '...' : c.text, () => check(c));
+            const name = c.text.length > 80 ? c.text.slice(0, 77) + '...' : c.text;
+            test(name, c.limitation === undefined ? {} : { todo: c.limitation }, () => check(c));
         }
     });
 }

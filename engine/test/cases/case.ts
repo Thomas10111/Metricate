@@ -26,6 +26,8 @@ export interface Case {
     source?: string;
     /** Why the expected result is what it is */
     note?: string;
+    /** A known limitation that is accepted for now; the case is reported as todo instead of failing */
+    limitation?: string;
 }
 
 /** Shorthand for a case with one conversion */

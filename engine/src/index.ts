@@ -5,6 +5,7 @@
 // → convert → format and place. Each stage gets its own module as it is built.
 
 import type { Conversion, Insertion, Options, Quantity } from './types.ts';
+import { applyContextRules } from './context.ts';
 import { convert } from './converter.ts';
 import { formatMetric } from './formatter.ts';
 import { parseQuantities, selectQuantities } from './parser.ts';
@@ -18,16 +19,15 @@ export const defaultOptions: Options = {
     spoons: false,
 };
 
-/** Find the quantities in a block of text. Context rules are not applied yet, so doubts are not resolved. */
+/** Find the quantities in a block of text: tokenize, parse every candidate, apply the context rules, select the longest */
 export function findQuantities(text: string, _options: Options = defaultOptions): Quantity[] {
-    return selectQuantities(parseQuantities(tokenize(text)));
+    const tokens = tokenize(text);
+    return selectQuantities(applyContextRules(parseQuantities(tokens), tokens));
 }
 
-/** Convert the quantities in a block of text: where each metric value goes, and its numbers and unit.
- *  Until the context rules exist, a quantity with open doubts is not converted: when in doubt, convert nothing. */
+/** Convert the quantities in a block of text: where each metric value goes, and its numbers and unit */
 export function conversionsFor(text: string, options: Options = defaultOptions): Conversion[] {
     return findQuantities(text, options)
-        .filter(q => q.doubts.length === 0)
         .flatMap(q => {
             const metric = convert(q, options);
             return metric === null ? [] : [{ at: q.span.end, metric }];

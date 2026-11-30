@@ -169,8 +169,12 @@ function sizeRule(tokens: Token[], i: number): Quantity | null {
     return make(tokens, 'size', sides, last.terms, i, k - 1, doubts);
 }
 
-/** 5 ft 10 in, 5' 10", 5′ 10″, 1 yd 2 in, 1 lb 2 oz */
+/** 5 ft 10 in, 5' 10", 5′ 10″, 1 yd 2 in, 1 lb 2 oz; and heights such as 7-foot-2 (7 ft 2 in) */
 function pairRule(tokens: Token[], i: number): Quantity | null {
+    const height = heightRule(tokens, i);
+    if (height !== null) {
+        return height;
+    }
     const big = readUnit(tokens, i + 1, false) ?? readQuote(tokens, i + 1);
     if (big === null || big.terms.length !== 1 || big.terms[0]!.power !== 1) {
         return null;
@@ -195,14 +199,41 @@ function pairRule(tokens: Token[], i: number): Quantity | null {
     }
     // the first unit is evidence that a following “in” means inches
     const doubts = [...big.doubts, ...small.doubts.filter(d => d !== 'possibleUnit')];
-    const q = make(tokens, isLengthPair ? 'feetAndInches' : 'poundsAndOunces', [i, j], big.terms, i, small.next - 1, doubts);
+    const end = afterAbbreviationDot(tokens, small.next);
+    const q = make(tokens, isLengthPair ? 'feetAndInches' : 'poundsAndOunces', [i, j], big.terms, i, end - 1, doubts);
     if (q !== null) {
         q.subunit = smallUnit;
     }
     return q;
 }
 
+/** 7-foot-2, 6-foot-11: feet and inches written as a height, the inches without a unit */
+function heightRule(tokens: Token[], i: number): Quantity | null {
+    const [dash1, foot, dash2, inches] = [tokens[i + 1], tokens[i + 2], tokens[i + 3], tokens[i + 4]];
+    if (!(isHyphen(dash1) && glued(dash1) && foot?.kind === 'unit' && foot.unit === 'foot' && glued(foot)
+        && isHyphen(dash2) && glued(dash2) && inches?.kind === 'number' && glued(inches))) {
+        return null;
+    }
+    if (!Number.isInteger(inches.number!.value) || inches.number!.value > 11 || isHyphen(tokens[i + 5])) {
+        return null; // not inches, or 7-foot-2-inch, which the joined words cover
+    }
+    const q = make(tokens, 'feetAndInches', [i, i + 4], [{ unit: 'foot', power: 1 }], i, i + 4, []);
+    if (q !== null) {
+        q.subunit = 'inch';
+    }
+    return q;
+}
+
 // ---- Reading units ----
+
+/** “a 3 in. thick slab”, “6 ft. 2 in. tall”: the dot of an abbreviation belongs to it when the sentence goes on
+ *  (a number or a lower-case word follows); at the end of a sentence it is a full stop */
+function afterAbbreviationDot(tokens: Token[], next: number): number {
+    const [dot, after] = [tokens[next], tokens[next + 1]];
+    const abbreviation = tokens[next - 1]!.text.length <= 3;
+    return dot?.kind === 'punctuation' && dot.text === '.' && glued(dot) && abbreviation
+        && after !== undefined && (after.kind === 'number' || /^\p{Ll}/u.test(after.text)) ? next + 1 : next;
+}
 
 /** After a number: an optional joining hyphen, the unit, and words joined to it by hyphens */
 function readValueTail(tokens: Token[], n: number): UnitRead | null {
@@ -217,7 +248,7 @@ function readValueTail(tokens: Token[], n: number): UnitRead | null {
     if (unit === null) {
         return null;
     }
-    let next = unit.next;
+    let next = afterAbbreviationDot(tokens, unit.next);
     const doubts = [...unit.doubts];
     // 33-foot-wide, lb-bag, in-flight, stone-to-building: the context rules decide
     while (isHyphen(tokens[next]) && glued(tokens[next]) && glued(tokens[next + 1])

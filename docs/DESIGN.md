@@ -115,6 +115,26 @@ wins, so "20 feet to 35 feet" is one range and not two values.
 Applied to each parsed quantity with the tokens around it. When unsure, do
 not convert: a missing value is better than a wrong one.
 
+**How the rules are built** (`engine/src/context.ts`). Each rule is a
+function from a candidate and the tokens to the candidate (kept or changed)
+or nothing (rejected). Rules see only tokens, never re-read the text, and do
+not depend on each other's order. They run before the selection of the
+longest candidates, so a rejected candidate leaves room for a shorter one.
+Three rules settle the parser's doubts and run only on candidates with that
+doubt; a candidate with a doubt no rule settled is dropped. The words the
+rules use are lists in `engine/src/context-words.ts`, so most new cases need
+a word, not code. There are eight rules: name before the number, currency
+before the number, arcminutes, metric value already given, temperature
+difference, quote as feet or inches, evidence for a possible unit, and word
+joined to the unit. `engine/test/context.test.ts` tests each in both
+directions.
+
+A reason to reject a whole expression must also reject its shorter parts:
+"2 ft 7 in (0.79 m)" must not leave "2 ft" to be converted, and "D-5'.5""
+must not leave ".5"". The metric rule therefore looks past the rest of the
+imperial expression, and a number glued to the unit of a number before it is
+never a value of its own.
+
 | Rule | Example | Decision |
 | --- | --- | --- |
 | Number glued to letters by a hyphen | the F-16 ft; H-7' | skip, it is a name |
@@ -137,6 +157,11 @@ like a year (whole, 1000 to 2100), or a number after "in" ("1 in 10").
 "born in 1948 in the year of the dragon" is therefore not converted. The
 same applies to ' ’ and " as feet and inches, and to number words such as
 "one". Unambiguous units such as ft, lbs and mph need no evidence.
+
+**Accepted limitations** (tests marked todo, or documented): "6sqft" as the
+name of a website, a stress in psi written out in a headline ("18,000-Pound
+Stress to the Square Inch"), and model numbers such as "Boeing 777-300 ft",
+which look like "Route 66-5 miles". Each is too rare to justify a rule.
 
 ## Formatter and inserter
 

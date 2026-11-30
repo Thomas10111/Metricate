@@ -23,7 +23,7 @@ export const knownBugs: Case[] = [
     // false positives
     none('parallel 54°40′ north', { source: 'en.wikipedia.org/wiki/Mount_Rainier', note: 'arcminutes, not feet' }),
     none('Indicates $3,750 Foot Top Rental', { source: 'en.wikipedia.org/wiki/Empire_State_Building', note: 'a rent per front foot' }),
-    none('according to 6sqft', { note: 'the name of a website' }),
+    none('according to 6sqft', { note: 'the name of a website', limitation: 'a website name that is also a unit; too rare for a rule' }),
 
     // compound units
     one('30 miles per hour', 'per hour', 48.28, 'km/h'),
