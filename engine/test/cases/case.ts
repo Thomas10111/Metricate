@@ -3,7 +3,8 @@
 // Cases describe the quantity, not the exact output text, so they survive
 // changes to formatting and rounding: where the value goes, which numbers,
 // which unit. Numbers are compared after converting both sides to a base unit
-// (so 25.4 cm and 254 mm are equal) and may differ by 3.5 % for rounding.
+// (so 25.4 cm and 254 mm are equal) and may differ by 1 %, as the rounding
+// rule allows; expected values must therefore be exact, not rounded.
 
 import type { Options } from '../../src/types.ts';
 

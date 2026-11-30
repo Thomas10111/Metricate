@@ -76,22 +76,30 @@ const timeUnit: Partial<Record<UnitId, string>> = { hour: 'h', minute: 'min', se
 
 /** Convert a quantity to metric, or null when it is not converted (teaspoons without the option, 0 mpg) */
 export function convert(q: Quantity, options: Options): MetricValue | null {
-    const metric = convertAny(q, options);
+    return finite(convertAny(q, options, false));
+}
+
+/** The same, without rounding: for tests that compare with exact values */
+export function convertExact(q: Quantity, options: Options): MetricValue | null {
+    return finite(convertAny(q, options, true));
+}
+
+function finite(metric: MetricValue | null): MetricValue | null {
     return metric !== null && metric.numbers.every(Number.isFinite) ? metric : null;
 }
 
-function convertAny(q: Quantity, options: Options): MetricValue | null {
+function convertAny(q: Quantity, options: Options, exact: boolean): MetricValue | null {
     if (!options.spoons && q.unit.some(t => t.unit === 'teaspoon' || t.unit === 'tablespoon')) {
         return null;
     }
     const values = q.shape === 'feetAndInches' || q.shape === 'poundsAndOunces'
         ? [{ value: q.values[0]!.number.value * siSize(q.unit[0]!.unit, options) + q.values[1]!.number.value * siSize(q.subunit!, options), sigFigs: 0, si: true }]
         : q.values.map(v => ({ value: v.number.value, sigFigs: v.number.sigFigs, si: false }));
-    const round = (x: number, sigFigs: number) => options.rounding ? roundValue(x, sigFigs) : Math.round(x * 100) / 100;
+    const round = (x: number, sigFigs: number) => exact ? x : options.rounding ? roundValue(x, sigFigs) : Math.round(x * 100) / 100;
 
     switch (q.dimension) {
         case 'temperature': {
-            const numbers = values.map(v => (v.value - 32) * 5 / 9).map(x => options.rounding ? roundTemperature(x) : Math.round(x * 100) / 100);
+            const numbers = values.map(v => (v.value - 32) * 5 / 9).map(x => exact ? x : options.rounding ? roundTemperature(x) : Math.round(x * 100) / 100);
             return { shape: q.shape, numbers, unit: '°C' };
         }
         case 'temperatureDifference': // no offset, and the 1 % rule: “up to 15 °F” is 8.3 °C, not 8 °C

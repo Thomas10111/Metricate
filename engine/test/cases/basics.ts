@@ -5,7 +5,7 @@ import { type Case, none, one } from './case.ts';
 export const basics: Case[] = [
     // length
     one('a 12 inch board', '12 inch', 30.48, 'cm'),
-    one('a 6 ft wall', '6 ft', 1.83, 'm'),
+    one('a 6 ft wall', '6 ft', 1.8288, 'm'),
     one('the 100 yards of the field', '100 yards', 91.44, 'm'),
     one('30 miles away', '30 miles', 48.28, 'km'),
     one('he is 5 ft 10 in tall', '5 ft 10 in', 1.778, 'm', { note: 'feet and inches are one value' }),
@@ -20,7 +20,7 @@ export const basics: Case[] = [
     one('a 100 sq ft room', '100 sq ft', 9.29, 'm²'),
     one('100 square feet of office space', '100 square feet', 9.29, 'm²'),
     one('100 ft² of tiles', '100 ft²', 9.29, 'm²'),
-    one('5 acres of land', '5 acres', 2.02, 'ha'),
+    one('5 acres of land', '5 acres', 2.02343, 'ha'),
     one('100 cubic feet of storage', '100 cubic feet', 2831.68, 'L'),
     one('100 ft³ of storage', '100 ft³', 2831.68, 'L'),
 
@@ -45,8 +45,8 @@ export const basics: Case[] = [
     one('100 fl oz', '100 fl oz', 2841.31, 'mL', { options: { imperial: true } }),
     one('1 pint of beer', '1 pint', 473.18, 'mL'),
     one('1 pint of beer', '1 pint', 568.26, 'mL', { options: { imperial: true } }),
-    one('1 quart of stock', '1 quart', 0.946, 'L'),
-    one('a 1 gallon jug', '1 gallon', 3.785, 'L'),
+    one('1 quart of stock', '1 quart', 0.946353, 'L'),
+    one('a 1 gallon jug', '1 gallon', 3.78541, 'L'),
     one('a 1 gallon jug', '1 gallon', 4.546, 'L', { options: { imperial: true } }),
     none('2 tbsp of butter and 1 tsp of salt', { note: 'small cooking measures stay as they are by default' }),
 

@@ -205,11 +205,13 @@ MutationObserver handles content added later.
 - **Cases** (`engine/test/cases/`): every case collected so far, as data:
   the text, where each metric value goes, its numbers and unit. Values are
   compared in base units, so unit choices (cm or m) can change without
-  breaking them. The tolerance is 3.5 % for now, because many real-page
-  values are the old converter's rounded numbers (up to 3 % off). Once the
-  converter works, these are replaced by exact values and the tolerance
-  drops to 1 %, matching the rounding rule. `numbers.test.ts` holds the
-  number syntax for the tokenizer.
+  breaking them, with a tolerance of 1 %, the same as the rounding rule.
+  Expected values are therefore exact (within 0.01 %), not rounded: the old
+  converter's rounded real-page values were replaced by exact ones, each
+  only after it agreed with the old value within 3.5 %, so they still check
+  the conversion factors independently. Allowing the formatter 3 % instead
+  of 1 % makes 99 cases fail. `numbers.test.ts` holds the number syntax for
+  the tokenizer.
 - **Formatter tests** check the rounding rule digit for digit, with the
   examples from the table under Formatter.
 - **Engine unit tests** (`engine/test/`, `npm test`): tokenizer, parser,

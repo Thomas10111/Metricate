@@ -17,7 +17,7 @@ export const knownBugs: Case[] = [
     one('into 1/2- to 1/4-inch chunks', '1/4-inch', [12.7, 6.35], 'mm', { source: 'seriouseats.com', note: 'a range from larger to smaller' }),
 
     // cubic miles written as mi<sup>3</sup> (usgs.gov)
-    one('a total volume of about 4 mi³ of water', 'mi³', 16.67, 'km³', { note: 'mi<sup>3</sup> on the page; the block reader turns a superscript 3 into ³' }),
+    one('a total volume of about 4 mi³ of water', 'mi³', 16.6727, 'km³', { note: 'mi<sup>3</sup> on the page; the block reader turns a superscript 3 into ³' }),
     none('About 3,100 mi³ (12,900 km³) of water', { note: 'mi<sup>3</sup> and km<sup>3</sup> on the page; the metric value is already given' }),
 
     // false positives
@@ -29,19 +29,19 @@ export const knownBugs: Case[] = [
     one('30 miles per hour', 'per hour', 48.28, 'km/h'),
     one('45-mile-per-hour speed', '45-mile-per-hour', 72.42, 'km/h'),
     one('1,200 feet per minute', 'per minute', 365.76, 'm/min'),
-    one('42 pounds per square foot', 'per square foot', 2.01, 'kPa'),
+    one('42 pounds per square foot', 'per square foot', 2.01097, 'kPa'),
     one('18,000 pounds per square inch', 'per square inch', 124.11, 'MPa'),
 
     // placement
     one('60 mph: 6.8 sec', '60 mph', 96.56, 'km/h', { note: 'before the colon' }),
-    one('(Elev. 7 ft)', '7 ft', 2.13, 'm', { note: 'inside the brackets' }),
+    one('(Elev. 7 ft)', '7 ft', 2.1336, 'm', { note: 'inside the brackets' }),
     one('two (1-pound) balls', '1-pound', 453.59, 'g', { note: 'inside the brackets' }),
     one('measures up: 14,411 feet"', '14,411 feet', 4392.47, 'm', { note: 'before the closing quotation mark' }),
 
     // ranges and lists with the unit on every value
-    one('range from 20 feet to 35 feet', '35 feet', [6.1, 10.67], 'm'),
+    one('range from 20 feet to 35 feet', '35 feet', [6.096, 10.668], 'm'),
     one('warm water (105°F-115°F)', '115°F', [40.56, 46.11], '°C', { note: 'open question: inside or after the brackets' }),
-    one('Combined/City/Highway: 44/44/43 mpg', '43 mpg', [5.35, 5.35, 5.47], 'L/100 km'),
+    one('Combined/City/Highway: 44/44/43 mpg', '43 mpg', [5.34579, 5.34579, 5.47011], 'L/100 km'),
 
     // metric value already given
     none('(300 m/984 ft and taller)'),
@@ -50,7 +50,7 @@ export const knownBugs: Case[] = [
 
     // numbers in words
     one('about 332.5 million cubic miles', 'cubic miles', 1385920457, 'km³'),
-    one('widened by two feet', 'two feet', 0.61, 'm'),
+    one('widened by two feet', 'two feet', 0.6096, 'm'),
     one('most within one-half mile of the surface', 'one-half mile', 804.67, 'm'),
-    one('between a half and three quarters of an inch', 'of an inch', [1.27, 1.91], 'cm'),
+    one('between a half and three quarters of an inch', 'of an inch', [1.27, 1.905], 'cm'),
 ];

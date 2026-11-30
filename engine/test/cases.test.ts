@@ -2,7 +2,8 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { conversionsFor, defaultOptions } from '../src/index.ts';
+import { convertExact } from '../src/converter.ts';
+import { conversionsFor, defaultOptions, findQuantities } from '../src/index.ts';
 import type { Conversion } from '../src/types.ts';
 import type { Case, ExpectedConversion } from './cases/case.ts';
 import { basics } from './cases/basics.ts';
@@ -23,7 +24,8 @@ const unitSizes: Record<string, [string, number]> = {
     'L/100 km': ['L/100 km', 1],
 };
 
-const relativeTolerance = 0.035;
+/** The rounding rule allows 1 % (docs/DESIGN.md); expected values are exact */
+const relativeTolerance = 0.01;
 
 function inBaseUnit(value: number, unit: string): [number, string] {
     const size = unitSizes[unit];
@@ -86,6 +88,32 @@ const groups: [string, Case[]][] = [
     ['known bugs of the fork', knownBugs],
     ['real pages', realPages],
 ];
+
+/** Expected values must be exact, not rounded: with a 1 % tolerance, a value rounded by 0.5 % lets
+ *  a rounding error of 1.5 % pass, or fails a correct one (docs/DESIGN.md, Testing) */
+function checkExact(c: Case): void {
+    const options = { ...defaultOptions, ...c.options };
+    const quantities = findQuantities(c.text, options);
+    for (const e of c.expect) {
+        const q = quantities.find(q => q.span.end === positionAfter(c.text, e));
+        const exact = q === undefined ? null : convertExact(q, options);
+        if (exact === null || e.unit === '°C') {
+            continue; // not found yet, which the case itself reports; temperatures are whole degrees
+        }
+        for (let k = 0; k < e.values.length; k++) {
+            const [ev] = inBaseUnit(e.values[k]!, e.unit);
+            const [xv] = inBaseUnit(exact.numbers[k]!, exact.unit);
+            assert.ok(Math.abs(xv - ev) <= 1e-4 * Math.abs(xv || 1),
+                `expected value ${e.values[k]} ${e.unit} after “${e.after}” is not exact: ${Number((xv / inBaseUnit(1, e.unit)[0]).toPrecision(6))} ${e.unit}`);
+        }
+    }
+}
+
+describe('expected values are exact', () => {
+    for (const [name, cases] of groups) {
+        test(name, () => cases.forEach(checkExact));
+    }
+});
 
 for (const [name, cases] of groups) {
     describe(name, () => {
