@@ -41,3 +41,7 @@ an unlisted add-on with its own ID, `metricate@thomas10111`:
    run `npm run sign`. The signed `.xpi` lands in `web-ext-artifacts/`.
 3. In `about:addons`, click the gear icon, choose
    **Install Add-on From File**, and pick the `.xpi`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
