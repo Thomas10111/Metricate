@@ -84,7 +84,7 @@ describe('found on real pages (block reader smoke test)', () => {
         ['Boeing 747-128 F-BPVJ', 'Boeing 747-128 F-BPVJ', 'F starts a registration'],
         ['water boils at 212 F.', `water boils at 212 F (100${NBSP}°C).`, 'a lone F with a space is Fahrenheit'],
         ['a range of 5,000 nautical miles (9,300 km; 5,800 mi)', 'a range of 5,000 nautical miles (9,300 km; 5,800 mi)', 'metric before a semicolon'],
-        ['about 2 and a half cups', `about 2 and a half cups (590${NBSP}mL${NBSP}US)`, '2 and a half'],
+        ['about 2 and a half cups', `about 2 and a half cups (590${NBSP}mL${NBSP}US${NBSP}cups)`, '2 and a half'],
         ['a 13-by-5-foot flag', `a 13-by-5-foot (4 × 1.52${NBSP}m) flag`, 'a size written with hyphens'],
         ['heat the oven to 350 degrees F (175 degrees C).', 'heat the oven to 350 degrees F (175 degrees C).', 'degrees C written out'],
         ['more than four million cubic yards (three million cubic meters) of earth', 'more than four million cubic yards (three million cubic meters) of earth', 'cubic before the metric unit'],

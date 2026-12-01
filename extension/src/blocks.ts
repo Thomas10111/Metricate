@@ -12,12 +12,14 @@ import type { Insertion } from '../../engine/src/types.ts';
 const inlineTags = new Set([
     'A', 'ABBR', 'B', 'BDI', 'BDO', 'CITE', 'DATA', 'DFN', 'EM', 'FONT', 'I', 'KBD', 'MARK', 'NOBR', 'Q', 'S',
     'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TIME', 'TT', 'U', 'VAR', 'WBR', 'INS', 'DEL', 'LABEL',
-    'METRICATE-VALUE',
+    'METRICATE-VALUE', 'METRICATE-LABEL',
 ]);
 
 /** The element around a value with a US or UK label; clicking it switches the system.
  *  An element of its own, so page styles for span or abbr do not reach it. */
 export const valueTag = 'metricate-value';
+/** The badge with the label inside the value */
+const labelTag = 'metricate-label';
 
 /** Elements whose text is never converted: code, input, editable text, text marked as not to translate */
 export const excludedSelector = [
@@ -153,12 +155,19 @@ export function applyToBlock(block: Block, insertions: Insertion[]): void {
     }
 }
 
-/** A value with a US or UK label, in an element the content script recognizes when it is clicked */
+/** A value with a label such as “US cups”, in an element the content script recognizes when it is clicked.
+ *  The label is a badge (a thin frame in the text colour), which reads as something to click. */
 function switchableValue(doc: Document, text: string, label: string): Element {
     const el = doc.createElement(valueTag);
-    el.textContent = text;
-    const other = label === 'US' ? 'UK' : 'US';
-    el.setAttribute('title', `Converted as ${label} gallons, pints and cups. Click to use ${other} ones.`);
+    const labelAt = text.length - 1 - label.length; // the text ends with the label and the closing bracket
+    const badge = doc.createElement(labelTag) as HTMLElement;
+    badge.textContent = label;
+    Object.assign(badge.style, {
+        border: '1px solid currentColor', borderRadius: '0.3em', padding: '0 0.25em', fontSize: '0.8em', lineHeight: '1',
+    });
+    el.append(text.slice(0, labelAt), badge, text.slice(labelAt + label.length));
+    const other = label.startsWith('US') ? label.replace('US', 'UK') : label.replace('UK', 'US');
+    el.setAttribute('title', `Converted as ${label}. Click to use ${other}.`.replace(/ /g, ' '));
     (el as HTMLElement).style.cursor = 'pointer';
     return el;
 }

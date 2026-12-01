@@ -1,7 +1,7 @@
 // Formatter: rounding and the text of a metric value (docs/DESIGN.md,
 // Formatter and inserter).
 
-import type { MetricValue, System } from './types.ts';
+import type { Assumption, MetricValue, System, UnitId } from './types.ts';
 
 /** Largest rounding error allowed, relative to the exact value */
 const maxError = 0.01;
@@ -39,13 +39,24 @@ const separators: Record<MetricValue['shape'], string> = {
     value: '', range: ' to ', list: '/', size: ' × ', feetAndInches: '', poundsAndOunces: '',
 };
 
-/** How an assumed system is shown after the value */
-export const systemLabels: Record<System, string> = { us: 'US', imperial: 'UK' };
+const systemNames: Record<System, string> = { us: 'US', imperial: 'UK' };
 
-/** The text inserted after the expression: “ (7.6 cm)”, “ (22.5 to 25.7 km)”, “ (30.5 × 20.3 cm)”, “ (946 mL US)”,
+/** The units that differ between the systems, as the label names them: singular and plural */
+const unitNames: Partial<Record<UnitId, [string, string]>> = {
+    cup: ['cup', 'cups'], pint: ['pint', 'pints'], quart: ['quart', 'quarts'], gallon: ['gallon', 'gallons'],
+    fluidOunce: ['fl oz', 'fl oz'], teaspoon: ['tsp', 'tsp'], tablespoon: ['tbsp', 'tbsp'], mpg: ['mpg', 'mpg'],
+};
+
+/** The label after a value that depends on an assumed system: “US cups”, “UK pint”, “US mpg” */
+export function assumptionLabel(a: Assumption): string {
+    const names = unitNames[a.unit] ?? [a.unit, a.unit];
+    return `${systemNames[a.system]} ${names[a.plural ? 1 : 0].replace(' ', ' ')}`;
+}
+
+/** The text inserted after the expression: “ (7.6 cm)”, “ (22.5 to 25.7 km)”, “ (30.5 × 20.3 cm)”, “ (470 mL US cups)”,
  *  with a no-break space before the unit and the label */
 export function formatMetric(m: MetricValue): string {
     const numbers = m.numbers.map(formatNumber).join(separators[m.shape]);
-    const label = m.system === undefined ? '' : ` ${systemLabels[m.system]}`;
+    const label = m.assumed === undefined ? '' : ` ${assumptionLabel(m.assumed)}`;
     return ` (${numbers} ${m.unit}${label})`;
 }

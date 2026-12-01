@@ -203,16 +203,23 @@ same in both.
    A qualifier is accepted only before a unit that differs, so "3 British
    pounds" stays money.
 2. **Otherwise the system is assumed**: imperial on `.uk` sites, US
-   everywhere else. The value then shows the assumption, "2 pints
-   (950 mL US)", so a wrong guess is visible.
+   everywhere else. The value then shows the assumption as a badge after
+   the value, "2 pints (950 mL [US pints])", so a wrong guess is visible.
+   The badge names the unit that differs, singular for 1 and less ("US
+   cup" for 1 or ½ cup, "US cups" otherwise), with the full word for pint,
+   quart and gallon even when the text abbreviates. It comes after the
+   value because the value is what the reader came for; it is a frame in
+   the text colour because a frame reads as something to click, without
+   instructions (a dotted underline disappears under a link's underline).
 3. **A click on a labelled value switches the whole page** to the other
    system. Most pages use one system throughout; pages that mix them, such
    as comparisons and Wikipedia, name the system in the text, and those
    values have no label and never switch. The click is not remembered
    after a reload.
 
-On the page, a labelled value is a `<metricate-value>` element (its own tag,
-so page styles for span or abbr do not reach it). Switching removes these
+On the page, a labelled value is a `<metricate-value>` element with the
+badge in a `<metricate-label>` (tags of their own, so page styles for span
+or abbr do not reach them). Switching removes these
 elements and converts their blocks again; values without a label stay and
 are recognized as metric values already given.
 

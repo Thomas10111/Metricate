@@ -134,9 +134,17 @@ export interface MetricValue {
     numbers: number[];
     /** The metric unit as shown: m, km, kg, L, m³, km/h, kPa, °C, L/100 km */
     unit: string;
-    /** The system that was assumed, set only when the value depends on it and the text does not say:
-     *  shown as US or UK after the value, so the reader sees the assumption and can switch it */
-    system?: System;
+    /** Set only when the value depends on the system and the text does not say which: the system that was
+     *  assumed and the unit it applies to, shown as “US cups” after the value, so the reader sees it and can switch */
+    assumed?: Assumption;
+}
+
+export interface Assumption {
+    system: System;
+    /** The unit that differs between the systems: cup in “2 cups”, gallon in “gallons per minute” */
+    unit: UnitId;
+    /** “2 cups” but “1 cup” and “½ cup” */
+    plural: boolean;
 }
 
 /** A converted quantity and where its metric value goes, before any formatting */
@@ -150,7 +158,7 @@ export interface Conversion {
 export interface Insertion {
     at: number;
     text: string;
-    /** US or UK when the value depends on an assumed system; the label is at the end of text, before the bracket */
+    /** “US cups” when the value depends on an assumed system; the label is at the end of text, before the bracket */
     label?: string;
 }
 

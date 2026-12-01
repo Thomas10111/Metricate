@@ -95,9 +95,13 @@ function withSystem(q: Quantity, options: Options, metric: MetricValue | null): 
     if (metric === null || !metric.numbers.every(Number.isFinite)) {
         return null;
     }
-    return q.system === undefined && q.unit.some(t => systemUnits.has(t.unit))
-        ? { ...metric, system: options.imperial ? 'imperial' : 'us' }
-        : metric;
+    const term = q.unit.find(t => systemUnits.has(t.unit));
+    if (q.system !== undefined || term === undefined) {
+        return metric;
+    }
+    // singular for 1 and less: 1 cup, ½ cup, ½ to 1 cup; plural otherwise: 2 cups, 1½ cups, 0 cups
+    const plural = q.values.some(v => !(v.number.value > 0 && v.number.value <= 1));
+    return { ...metric, assumed: { system: options.imperial ? 'imperial' : 'us', unit: term.unit, plural } };
 }
 
 function convertAny(q: Quantity, options: Options, exact: boolean): MetricValue | null {

@@ -7,7 +7,7 @@
 import type { Conversion, Insertion, Options, Quantity } from './types.ts';
 import { applyContextRules } from './context.ts';
 import { convert } from './converter.ts';
-import { formatMetric, systemLabels } from './formatter.ts';
+import { assumptionLabel, formatMetric } from './formatter.ts';
 import { parseQuantities, selectQuantities } from './parser.ts';
 import { tokenize } from './tokenizer.ts';
 
@@ -39,7 +39,7 @@ export function insertionsFor(text: string, options: Options = defaultOptions): 
     return conversionsFor(text, options).map(c => ({
         at: c.at,
         text: formatMetric(c.metric),
-        ...(c.metric.system === undefined ? {} : { label: systemLabels[c.metric.system] }),
+        ...(c.metric.assumed === undefined ? {} : { label: assumptionLabel(c.metric.assumed) }),
     }));
 }
 
