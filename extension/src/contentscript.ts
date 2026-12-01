@@ -40,9 +40,14 @@ function watch(): void {
 /** Change the page without reacting to our own changes */
 function quietly(change: () => void): void {
     observer.disconnect();
-    change();
-    observer.takeRecords();
-    watch();
+    try {
+        change();
+    } catch (error) {
+        console.warn('Metricate:', error); // never leave the page unwatched because of a bug
+    } finally {
+        observer.takeRecords();
+        watch();
+    }
 }
 
 function convertQuietly(roots: Iterable<Element>): void {

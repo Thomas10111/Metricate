@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { JSDOM } from 'jsdom';
-import { defaultOptions } from '../../engine/src/index.ts';
+import { defaultOptions, insertionsFor } from '../../engine/src/index.ts';
+import type { Options } from '../../engine/src/types.ts';
 import { textBlocks } from '../src/blocks.ts';
 import { convertElement, reconvertLabelled } from '../src/page.ts';
 
@@ -96,5 +97,40 @@ describe('page conversion', () => {
         const once = converted(html);
         assert.equal(converted(once), once);
         assert.notEqual(once, html);
+    });
+});
+
+describe('errors never break the page', () => {
+    /** The real engine, except that it fails on blocks containing “boom” */
+    const failing = (text: string, options: Options) => {
+        if (text.includes('boom')) {
+            throw new Error('simulated engine bug');
+        }
+        return insertionsFor(text, options);
+    };
+    test('an engine error skips only that block', () => {
+        const errors: unknown[] = [];
+        const b = body('<p>a 6 ft wall</p><p>boom: 3 ft</p><p>5 miles away</p>');
+        const count = convertElement(b, defaultOptions, { engine: failing, onError: e => errors.push(e) });
+        assert.equal(b.innerHTML, `<p>a 6 ft (1.83${NBSP}m) wall</p><p>boom: 3 ft</p><p>5 miles (8${NBSP}km) away</p>`);
+        assert.equal(count, 2);
+        assert.equal(errors.length, 1);
+    });
+    test('an insertion that cannot be written skips only that block', () => {
+        const errors: unknown[] = [];
+        const b = body('<p>a 6 ft wall</p><p>3 ft and 4 ft</p>');
+        const badPosition = (text: string, options: Options) =>
+            text === '3 ft and 4 ft' ? [{ at: 999, text: ' (x)' }, ...insertionsFor(text, options)] : insertionsFor(text, options);
+        convertElement(b, defaultOptions, { engine: badPosition, onError: e => errors.push(e) });
+        assert.equal(b.innerHTML, `<p>a 6 ft (1.83${NBSP}m) wall</p><p>3 ft and 4 ft</p>`, 'the good values of that block are not written either');
+        assert.equal(errors.length, 1);
+    });
+    test('switching the system survives an engine error', () => {
+        const errors: unknown[] = [];
+        const b = body('<p>2 pints</p><p>boom: 1 gallon</p>');
+        convertElement(b, defaultOptions);
+        reconvertLabelled(b, { ...defaultOptions, imperial: true }, { engine: failing, onError: e => errors.push(e) });
+        assert.equal(b.textContent, '2 pints (1.14 L UK pints)boom: 1 gallon');
+        assert.equal(errors.length, 1);
     });
 });

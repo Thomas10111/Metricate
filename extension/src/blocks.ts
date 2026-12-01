@@ -133,6 +133,10 @@ function closingElement(node: Text, offset: number): Element | null {
 
 /** Write insertions (positions in block.text) into the text nodes. A value never goes inside a link, <sup> or <sub>. */
 export function applyToBlock(block: Block, insertions: Insertion[]): void {
+    // check every position before writing any, so a bad one leaves the block as it was
+    if (insertions.some(i => !(i.at >= 0 && i.at <= block.text.length))) {
+        throw new RangeError('insertion outside the block text');
+    }
     // from the end, so earlier positions stay valid
     for (const insertion of [...insertions].sort((a, b) => b.at - a.at)) {
         // the node that holds the character before the position
