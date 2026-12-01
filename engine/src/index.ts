@@ -15,6 +15,7 @@ export type * from './types.ts';
 
 export const defaultOptions: Options = {
     imperial: false,
+    imperialCups: false,
     rounding: true,
     spoons: false,
 };

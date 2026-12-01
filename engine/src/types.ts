@@ -163,8 +163,11 @@ export interface Insertion {
 }
 
 export interface Options {
-    /** Use imperial (UK) instead of US customary values for gallons, pints, cups and fluid ounces */
+    /** Use imperial (UK) instead of US customary values for gallons, quarts, pints, fluid ounces, spoons and mpg */
     imperial: boolean;
+    /** The same for cups, separately: British recipes hardly use cups, so a cup on a UK page is
+     *  usually a US cup, and imperial cups only make sense when the reader asks for them */
+    imperialCups: boolean;
     /** Round to at most 1 % error; when false, show 2 decimal places */
     rounding: boolean;
     /** Convert teaspoons and tablespoons too; small cooking measures stay as they are by default */

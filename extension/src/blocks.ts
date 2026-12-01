@@ -15,7 +15,7 @@ const inlineTags = new Set([
     'METRICATE-VALUE', 'METRICATE-LABEL',
 ]);
 
-/** The element around a value with a US or UK label; clicking it switches the system.
+/** The element around a value with a label such as “US cups”; clicking it switches the system.
  *  An element of its own, so page styles for span or abbr do not reach it. */
 export const valueTag = 'metricate-value';
 /** The badge with the label inside the value */
@@ -166,7 +166,9 @@ function switchableValue(doc: Document, text: string, label: string): Element {
         border: '1px solid currentColor', borderRadius: '0.3em', padding: '0 0.25em', fontSize: '0.8em', lineHeight: '1',
     });
     el.append(text.slice(0, labelAt), badge, text.slice(labelAt + label.length));
-    const other = label.startsWith('US') ? label.replace('US', 'UK') : label.replace('UK', 'US');
+    const us = label.startsWith('US');
+    const other = us ? label.replace('US', 'UK') : label.replace('UK', 'US');
+    el.setAttribute('data-system', us ? 'us' : 'imperial'); // the system this value assumed
     el.setAttribute('title', `Converted as ${label}. Click to use ${other}.`.replace(/ /g, ' '));
     (el as HTMLElement).style.cursor = 'pointer';
     return el;

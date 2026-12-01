@@ -38,9 +38,10 @@ export const basics: Case[] = [
     one('1 lb 2 oz', '1 lb 2 oz', 0.5103, 'kg', { note: 'pounds and ounces are one value' }),
     one('he weighs 10 stone', '10 stone', 63.5, 'kg'),
 
-    // cooking volumes: US customary by default, imperial with the option
+    // cooking volumes: US customary by default, imperial with the option; cups have their own option
     one('2 cups of milk', '2 cups', 473.18, 'mL'),
-    one('2 cups of milk', '2 cups', 568.26, 'mL', { options: { imperial: true } }),
+    one('2 cups of milk', '2 cups', 473.18, 'mL', { options: { imperial: true }, note: 'a cup on a UK page is usually a US cup' }),
+    one('2 cups of milk', '2 cups', 568.26, 'mL', { options: { imperialCups: true } }),
     one('100 fl oz', '100 fl oz', 2957.35, 'mL'),
     one('100 fl oz', '100 fl oz', 2841.31, 'mL', { options: { imperial: true } }),
     one('1 pint of beer', '1 pint', 473.18, 'mL'),

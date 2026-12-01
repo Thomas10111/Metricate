@@ -87,7 +87,7 @@ export function convertExact(q: Quantity, options: Options): MetricValue | null 
 
 /** The system the text names wins over the option: “3 US gallons” on a UK page */
 function inSystem(q: Quantity, options: Options): Options {
-    return q.system === undefined ? options : { ...options, imperial: q.system === 'imperial' };
+    return q.system === undefined ? options : { ...options, imperial: q.system === 'imperial', imperialCups: q.system === 'imperial' };
 }
 
 /** Finite numbers only, and the assumed system when the value depends on it and the text does not say */
@@ -101,7 +101,7 @@ function withSystem(q: Quantity, options: Options, metric: MetricValue | null): 
     }
     // singular for 1 and less: 1 cup, ½ cup, ½ to 1 cup; plural otherwise: 2 cups, 1½ cups, 0 cups
     const plural = q.values.some(v => !(v.number.value > 0 && v.number.value <= 1));
-    return { ...metric, assumed: { system: options.imperial ? 'imperial' : 'us', unit: term.unit, plural } };
+    return { ...metric, assumed: { system: isImperial(term.unit, options) ? 'imperial' : 'us', unit: term.unit, plural } };
 }
 
 function convertAny(q: Quantity, options: Options, exact: boolean): MetricValue | null {
@@ -178,11 +178,16 @@ function stepped(values: { value: number, sigFigs: number, si: boolean }[], q: Q
 }
 
 function siSize(unit: UnitId, options: Options): number {
-    const size = (options.imperial ? siImperial[unit] : undefined) ?? siUS[unit];
+    const size = (isImperial(unit, options) ? siImperial[unit] : undefined) ?? siUS[unit];
     if (size === undefined) {
         throw new Error(`no SI size for ${unit}`);
     }
     return size;
+}
+
+/** Whether a unit is taken in its imperial size: cups have an option of their own */
+function isImperial(unit: UnitId, options: Options): boolean {
+    return unit === 'cup' ? options.imperialCups : options.imperial;
 }
 
 /** Size in SI of a compound unit: the product of its terms */

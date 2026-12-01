@@ -7,8 +7,9 @@ import { defaultOptions } from '../../engine/src/index.ts';
 import { blockOf, valueTag } from './blocks.ts';
 import { convertElement, reconvertLabelled } from './page.ts';
 
-/** Gallons, pints and cups are imperial on .uk sites and US elsewhere, until the reader clicks a US or UK label */
-let options = { ...defaultOptions, imperial: /\.uk$/i.test(location.hostname) };
+/** Gallons, pints and mpg are imperial on .uk sites and US elsewhere; cups are US everywhere, because British
+ *  recipes hardly use cups. A click on a label then chooses one system for everything on the page. */
+let options = { ...defaultOptions, imperial: /\.uk$/i.test(location.hostname), imperialCups: false };
 
 /** Elements whose content changed and waits to be converted */
 const pending = new Set<Element>();
@@ -54,17 +55,20 @@ function convertQuietly(roots: Iterable<Element>): void {
     });
 }
 
-// A click on a value with a US or UK label switches the whole page to the other system.
-// In the capture phase, so a value inside a link does not follow the link.
+// A click on a value with a label switches the whole page to the other system: clicking “US cups” makes
+// everything UK, clicking “UK pints” everything US. In the capture phase, so a value inside a link does not
+// follow the link.
 document.addEventListener('click', event => {
     // no instanceof: page nodes reach a content script through a wrapper
     const target = event.target as Element | null;
-    if (typeof target?.closest !== 'function' || target.closest(valueTag) === null) {
+    const value = typeof target?.closest === 'function' ? target.closest(valueTag) : null;
+    if (value === null) {
         return;
     }
     event.preventDefault();
     event.stopPropagation();
-    options = { ...options, imperial: !options.imperial };
+    const imperial = value.getAttribute('data-system') !== 'imperial';
+    options = { ...options, imperial, imperialCups: imperial };
     quietly(() => reconvertLabelled(document.body, options));
 }, true);
 

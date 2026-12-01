@@ -110,6 +110,9 @@ describe('metric unit and text', () => {
         assert.equal(metricate('2 pints of milk'), `2 pints (950${NBSP}mL${NBSP}US${NBSP}pints) of milk`);
         assert.equal(metricate('2 pints of milk', uk), `2 pints (1.14${NBSP}L${NBSP}UK${NBSP}pints) of milk`);
         assert.equal(metricate('a 2-gallon bucket', uk), `a 2-gallon (9.1${NBSP}L${NBSP}UK${NBSP}gallons) bucket`);
+        assert.equal(metricate('2 cups and 2 pints', uk), `2 cups (470${NBSP}mL${NBSP}US${NBSP}cups) and 2 pints (1.14${NBSP}L${NBSP}UK${NBSP}pints)`, 'cups stay US');
+        assert.equal(metricate('2 cups', { ...uk, imperialCups: true }), `2 cups (570${NBSP}mL${NBSP}UK${NBSP}cups)`);
+        assert.equal(metricate('12 UK cups'), `12 UK cups (3.4${NBSP}L)`, 'the text says UK');
         assert.equal(metricate('a 6 ft wall', uk), `a 6 ft (1.83${NBSP}m) wall`, 'feet are the same in both');
         assert.equal(metricate('3 US gallons', uk), `3 US gallons (11.4${NBSP}L)`, 'the text says US');
         assert.equal(metricate('2 imperial pints'), `2 imperial pints (1.14${NBSP}L)`, 'the text says imperial');

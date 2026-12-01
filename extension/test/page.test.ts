@@ -72,11 +72,18 @@ describe('page conversion', () => {
         assert.match(value?.getAttribute('title') ?? '', /Converted as US pints\. Click to use UK pints\./);
         assert.equal(b.textContent, '2 pints (950 mL US pints) of milk and a 6 ft (1.83 m) wall');
         assert.equal(b.querySelectorAll('metricate-value').length, 1, 'feet need no label');
+        assert.equal(value?.getAttribute('data-system'), 'us', 'the click reads which system the value assumed');
+    });
+    test('on a UK page, pints are UK and cups stay US', () => {
+        const b = body('<p>2 cups of flour and 1 pint of milk</p>');
+        convertElement(b, { ...defaultOptions, imperial: true });
+        assert.deepEqual([...b.querySelectorAll('metricate-value')].map(v => [v.querySelector('metricate-label')?.textContent, v.getAttribute('data-system')]),
+            [['US cups', 'us'], ['UK pint', 'imperial']]);
     });
     test('switching the system converts only the labelled values again', () => {
         const b = body('<ul><li>2 pints of <b>milk</b></li><li>a <a href="#">1 gallon</a> jug, 3 US gallons, 5 ft</li></ul>');
         convertElement(b, defaultOptions);
-        reconvertLabelled(b, { ...defaultOptions, imperial: true });
+        reconvertLabelled(b, { ...defaultOptions, imperial: true, imperialCups: true });
         assert.equal(b.textContent, '2 pints (1.14 L UK pints) of milka 1 gallon (4.55 L UK gallon) jug, 3 US gallons (11.4 L), 5 ft (1.52 m)');
         reconvertLabelled(b, defaultOptions);
         assert.equal(b.textContent, '2 pints (950 mL US pints) of milka 1 gallon (3.8 L US gallon) jug, 3 US gallons (11.4 L), 5 ft (1.52 m)');

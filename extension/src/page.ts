@@ -28,7 +28,7 @@ export function convertElement(root: Element, options: Options): number {
     return count;
 }
 
-/** Convert the values with a US or UK label again with other options: remove them, then convert their blocks.
+/** Convert the values with a label such as “US cups” again with other options: remove them, then convert their blocks.
  *  Values without a label stay, and are recognized as metric values already given. */
 export function reconvertLabelled(root: Element, options: Options): void {
     const blocks = new Set<Element>();
