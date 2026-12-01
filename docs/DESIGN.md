@@ -188,8 +188,33 @@ which look like "Route 66-5 miles". Each is too rare to justify a rule.
   difference uses the 1 % rule like any other value.
 - The value goes after the whole expression: after "33-foot-wide", inside a
   closing bracket or quotation mark, before a colon.
-- Inserted text carries a marker so that a later run, such as after the page
-  changes, does not convert it again.
+- Inserted text is recognized as a metric value already given, so a later
+  run, such as after the page changes, does not convert it again.
+
+### US or UK
+
+Gallons, quarts, pints, cups, fluid ounces, spoons and mpg differ between US
+customary and imperial units, by 4 to 20 %. Length, area and mass are the
+same in both.
+
+1. **The text says it:** "3 US gallons", "5 U.S. gallons", "2 imperial
+   pints", "12 UK cups", "36 mpg‑imp", "1 gal (US)". The parser reads the
+   qualifier as part of the expression, and it wins over everything else.
+   A qualifier is accepted only before a unit that differs, so "3 British
+   pounds" stays money.
+2. **Otherwise the system is assumed**: imperial on `.uk` sites, US
+   everywhere else. The value then shows the assumption, "2 pints
+   (950 mL US)", so a wrong guess is visible.
+3. **A click on a labelled value switches the whole page** to the other
+   system. Most pages use one system throughout; pages that mix them, such
+   as comparisons and Wikipedia, name the system in the text, and those
+   values have no label and never switch. The click is not remembered
+   after a reload.
+
+On the page, a labelled value is a `<metricate-value>` element (its own tag,
+so page styles for span or abbr do not reach it). Switching removes these
+elements and converts their blocks again; values without a label stay and
+are recognized as metric values already given.
 
 ## Block reader
 

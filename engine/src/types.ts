@@ -78,6 +78,9 @@ export interface UnitTerm {
     power: number;
 }
 
+/** Which gallon, pint, cup or fluid ounce is meant: US customary or imperial (UK) */
+export type System = 'us' | 'imperial';
+
 export type Dimension =
     | 'length' | 'area' | 'volume' | 'mass'
     | 'temperature' | 'temperatureDifference'
@@ -118,6 +121,8 @@ export interface Quantity {
     /** Token indices of the expression, first and last (inclusive) */
     tokens: { first: number, last: number };
     doubts: Doubt[];
+    /** Set when the text says which system is meant: 3 US gallons, 2 imperial pints, 36 mpg-imp */
+    system?: System;
 }
 
 // ---- Back end ----
@@ -129,6 +134,9 @@ export interface MetricValue {
     numbers: number[];
     /** The metric unit as shown: m, km, kg, L, m³, km/h, kPa, °C, L/100 km */
     unit: string;
+    /** The system that was assumed, set only when the value depends on it and the text does not say:
+     *  shown as US or UK after the value, so the reader sees the assumption and can switch it */
+    system?: System;
 }
 
 /** A converted quantity and where its metric value goes, before any formatting */
@@ -142,6 +150,8 @@ export interface Conversion {
 export interface Insertion {
     at: number;
     text: string;
+    /** US or UK when the value depends on an assumed system; the label is at the end of text, before the bracket */
+    label?: string;
 }
 
 export interface Options {

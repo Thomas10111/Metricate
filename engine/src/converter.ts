@@ -7,6 +7,7 @@
 
 import { roundTemperature, roundValue } from './formatter.ts';
 import type { MetricValue, Options, Quantity, UnitId, UnitTerm } from './types.ts';
+import { systemUnits } from './units.ts';
 
 /** Size of each unit in SI: metres, kilograms, cubic metres, square metres, seconds, watts */
 const siUS: Partial<Record<UnitId, number>> = {
@@ -76,16 +77,27 @@ const timeUnit: Partial<Record<UnitId, string>> = { hour: 'h', minute: 'min', se
 
 /** Convert a quantity to metric, or null when it is not converted (teaspoons without the option, 0 mpg) */
 export function convert(q: Quantity, options: Options): MetricValue | null {
-    return finite(convertAny(q, options, false));
+    return withSystem(q, options, convertAny(q, inSystem(q, options), false));
 }
 
 /** The same, without rounding: for tests that compare with exact values */
 export function convertExact(q: Quantity, options: Options): MetricValue | null {
-    return finite(convertAny(q, options, true));
+    return withSystem(q, options, convertAny(q, inSystem(q, options), true));
 }
 
-function finite(metric: MetricValue | null): MetricValue | null {
-    return metric !== null && metric.numbers.every(Number.isFinite) ? metric : null;
+/** The system the text names wins over the option: “3 US gallons” on a UK page */
+function inSystem(q: Quantity, options: Options): Options {
+    return q.system === undefined ? options : { ...options, imperial: q.system === 'imperial' };
+}
+
+/** Finite numbers only, and the assumed system when the value depends on it and the text does not say */
+function withSystem(q: Quantity, options: Options, metric: MetricValue | null): MetricValue | null {
+    if (metric === null || !metric.numbers.every(Number.isFinite)) {
+        return null;
+    }
+    return q.system === undefined && q.unit.some(t => systemUnits.has(t.unit))
+        ? { ...metric, system: options.imperial ? 'imperial' : 'us' }
+        : metric;
 }
 
 function convertAny(q: Quantity, options: Options, exact: boolean): MetricValue | null {

@@ -1,7 +1,7 @@
 // How units and keywords are written. All lookups are in lower case, except
 // where a capital matters (F for Fahrenheit).
 
-import type { Keyword, UnitId } from './types.ts';
+import type { Keyword, System, UnitId } from './types.ts';
 
 /** Words that are units when they follow a number */
 export const unitWords: Record<string, UnitId> = {
@@ -80,3 +80,13 @@ export const compoundUnits: Partial<Record<UnitId, { unit: UnitId, power: number
     mph: [{ unit: 'mile', power: 1 }, { unit: 'hour', power: -1 }],
     psi: [{ unit: 'pound', power: 1 }, { unit: 'inch', power: -2 }],
 };
+
+/** Words that say which system a gallon, pint or cup is in: 3 US gallons, 36 mpg-imp. Case matters (“us” is a pronoun);
+ *  U.S. and U.K. are read in the parser, because the tokenizer splits them at the dots */
+export const systemWords: Record<string, System> = {
+    US: 'us', American: 'us',
+    UK: 'imperial', British: 'imperial', imperial: 'imperial', Imperial: 'imperial', imp: 'imperial',
+};
+
+/** Units whose size differs between US customary and imperial */
+export const systemUnits = new Set<UnitId>(['fluidOunce', 'cup', 'pint', 'quart', 'gallon', 'teaspoon', 'tablespoon', 'mpg']);

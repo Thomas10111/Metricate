@@ -1,7 +1,7 @@
 // Formatter: rounding and the text of a metric value (docs/DESIGN.md,
 // Formatter and inserter).
 
-import type { MetricValue } from './types.ts';
+import type { MetricValue, System } from './types.ts';
 
 /** Largest rounding error allowed, relative to the exact value */
 const maxError = 0.01;
@@ -39,8 +39,13 @@ const separators: Record<MetricValue['shape'], string> = {
     value: '', range: ' to ', list: '/', size: ' × ', feetAndInches: '', poundsAndOunces: '',
 };
 
-/** The text inserted after the expression: “ (7.6 cm)”, “ (22.5 to 25.7 km)”, “ (30.5 × 20.3 cm)”, with a no-break space before the unit */
+/** How an assumed system is shown after the value */
+export const systemLabels: Record<System, string> = { us: 'US', imperial: 'UK' };
+
+/** The text inserted after the expression: “ (7.6 cm)”, “ (22.5 to 25.7 km)”, “ (30.5 × 20.3 cm)”, “ (946 mL US)”,
+ *  with a no-break space before the unit and the label */
 export function formatMetric(m: MetricValue): string {
     const numbers = m.numbers.map(formatNumber).join(separators[m.shape]);
-    return ` (${numbers} ${m.unit})`;
+    const label = m.system === undefined ? '' : ` ${systemLabels[m.system]}`;
+    return ` (${numbers} ${m.unit}${label})`;
 }

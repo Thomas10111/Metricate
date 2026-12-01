@@ -12,7 +12,12 @@ import type { Insertion } from '../../engine/src/types.ts';
 const inlineTags = new Set([
     'A', 'ABBR', 'B', 'BDI', 'BDO', 'CITE', 'DATA', 'DFN', 'EM', 'FONT', 'I', 'KBD', 'MARK', 'NOBR', 'Q', 'S',
     'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TIME', 'TT', 'U', 'VAR', 'WBR', 'INS', 'DEL', 'LABEL',
+    'METRICATE-VALUE',
 ]);
+
+/** The element around a value with a US or UK label; clicking it switches the system.
+ *  An element of its own, so page styles for span or abbr do not reach it. */
+export const valueTag = 'metricate-value';
 
 /** Elements whose text is never converted: code, input, editable text, text marked as not to translate */
 export const excludedSelector = [
@@ -136,10 +141,24 @@ export function applyToBlock(block: Block, insertions: Insertion[]): void {
         const node = piece.node;
         const offset = insertion.at - piece.start;
         const closing = closingElement(node, offset);
+        const doc = node.ownerDocument;
+        const inserted = insertion.label === undefined ? doc.createTextNode(insertion.text) : switchableValue(doc, insertion.text, insertion.label);
         if (closing !== null) {
-            closing.after(node.ownerDocument.createTextNode(insertion.text)); // after mi<sup>3</sup> or <a>inches</a>
-        } else {
+            closing.after(inserted); // after mi<sup>3</sup> or <a>inches</a>
+        } else if (insertion.label === undefined) {
             node.insertData(offset, insertion.text);
+        } else {
+            node.splitText(offset).before(inserted);
         }
     }
+}
+
+/** A value with a US or UK label, in an element the content script recognizes when it is clicked */
+function switchableValue(doc: Document, text: string, label: string): Element {
+    const el = doc.createElement(valueTag);
+    el.textContent = text;
+    const other = label === 'US' ? 'UK' : 'US';
+    el.setAttribute('title', `Converted as ${label} gallons, pints and cups. Click to use ${other} ones.`);
+    (el as HTMLElement).style.cursor = 'pointer';
+    return el;
 }

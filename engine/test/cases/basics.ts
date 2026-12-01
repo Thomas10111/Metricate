@@ -50,6 +50,23 @@ export const basics: Case[] = [
     one('a 1 gallon jug', '1 gallon', 4.546, 'L', { options: { imperial: true } }),
     none('2 tbsp of butter and 1 tsp of salt', { note: 'small cooking measures stay as they are by default' }),
 
+    // the text says which system: it wins over the option
+    one('3 US gallons of water', '3 US gallons', 11.356235, 'L', { options: { imperial: true } }),
+    one('5 U.S. gallons of water', '5 U.S. gallons', 18.92706, 'L', { options: { imperial: true } }),
+    one('2 imperial pints', '2 imperial pints', 1.1365225, 'L'),
+    one('12 UK cups', '12 UK cups', 3.4095675, 'L'),
+    one('5 US fl oz', '5 US fl oz', 147.8676, 'mL', { options: { imperial: true } }),
+    one('3 to 5 US gallons', '3 to 5 US gallons', [11.356235, 18.92706], 'L', { options: { imperial: true } }),
+    one('1 gal (US)', '1 gal (US)', 3.785412, 'L', { options: { imperial: true } }),
+    one('2 pints-UK', '2 pints-UK', 1.1365225, 'L'),
+    { text: '30 mpg‑US and 36 mpg‑imp', expect: [
+        { after: '30 mpg‑US', values: [7.840486], unit: 'L/100 km' },
+        { after: '36 mpg‑imp', values: [7.846531], unit: 'L/100 km' },
+    ], source: 'en.wikipedia.org, convert template', note: 'mpg in US and in imperial gallons, as Wikipedia writes them' },
+    none('10 US gallons (38 L; 8.3 imp gal)', { note: 'the page already gives the metric value, and the imperial value is a conversion of it' }),
+    none('3 British pounds', { note: 'money; only a unit that differs between the systems takes a qualifier' }),
+    one('give us 5 gallons', '5 gallons', 18.92706, 'L', { note: 'lower-case “us” is a pronoun, not the system' }),
+
     // temperature
     one('water boils at 212 °F', '212 °F', 100, '°C'),
     one('212°F', '212°F', 100, '°C'),

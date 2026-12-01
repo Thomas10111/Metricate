@@ -4,10 +4,11 @@
 // in the engine; reading and writing the page is in blocks.ts and page.ts.
 
 import { defaultOptions } from '../../engine/src/index.ts';
-import { blockOf } from './blocks.ts';
-import { convertElement } from './page.ts';
+import { blockOf, valueTag } from './blocks.ts';
+import { convertElement, reconvertLabelled } from './page.ts';
 
-const options = defaultOptions;
+/** Gallons, pints and cups are imperial on .uk sites and US elsewhere, until the reader clicks a US or UK label */
+let options = { ...defaultOptions, imperial: /\.uk$/i.test(location.hostname) };
 
 /** Elements whose content changed and waits to be converted */
 const pending = new Set<Element>();
@@ -35,17 +36,37 @@ function watch(): void {
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 }
 
-/** Convert without reacting to our own changes */
-function convertQuietly(roots: Iterable<Element>): void {
+/** Change the page without reacting to our own changes */
+function quietly(change: () => void): void {
     observer.disconnect();
-    for (const root of roots) {
-        if (root.isConnected) {
-            convertElement(root, options);
-        }
-    }
+    change();
     observer.takeRecords();
     watch();
 }
+
+function convertQuietly(roots: Iterable<Element>): void {
+    quietly(() => {
+        for (const root of roots) {
+            if (root.isConnected) {
+                convertElement(root, options);
+            }
+        }
+    });
+}
+
+// A click on a value with a US or UK label switches the whole page to the other system.
+// In the capture phase, so a value inside a link does not follow the link.
+document.addEventListener('click', event => {
+    // no instanceof: page nodes reach a content script through a wrapper
+    const target = event.target as Element | null;
+    if (typeof target?.closest !== 'function' || target.closest(valueTag) === null) {
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    options = { ...options, imperial: !options.imperial };
+    quietly(() => reconvertLabelled(document.body, options));
+}, true);
 
 function convertPending(): void {
     scheduled = false;

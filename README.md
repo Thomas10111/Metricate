@@ -38,7 +38,10 @@ metric units. No regular expression tries to match whole expressions.
    `engine/src/formatter.ts`): convert to SI, pick a suitable metric unit
    (mm, cm, m or km, and so on) and round so the error stays under 1 %,
    keeping at least the precision of the original. Temperatures are rounded
-   to whole degrees.
+   to whole degrees. Gallons, pints, cups and mpg differ between US and UK:
+   unless the text says which ("3 US gallons"), Metricate assumes UK on
+   `.uk` sites and US elsewhere, shows the assumption ("2 pints
+   (950 mL US)"), and a click on such a value switches the page.
 7. **Insertion**: the value goes in brackets right after the expression,
    "6 ft (1.83 m)", but never inside a link or a superscript. A watcher
    converts content that the page adds later. Converting a page twice

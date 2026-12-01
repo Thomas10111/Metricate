@@ -11,8 +11,8 @@
 // the context rules: a word that is only sometimes a unit, a quote read as
 // feet or inches, a unit joined to a word by a hyphen.
 
-import type { Dimension, Doubt, Keyword, Quantity, Shape, Token, UnitId, UnitTerm } from './types.ts';
-import { compoundUnits, unitDimensions } from './units.ts';
+import type { Dimension, Doubt, Keyword, Quantity, Shape, System, Token, UnitId, UnitTerm } from './types.ts';
+import { compoundUnits, systemUnits, systemWords, unitDimensions } from './units.ts';
 
 const isNumber = (t: Token | undefined): boolean => t?.kind === 'number';
 const isKeyword = (t: Token | undefined, k: Keyword): boolean => t?.kind === 'keyword' && t.keyword === k;
@@ -247,16 +247,31 @@ function afterAbbreviationDot(tokens: Token[], next: number): number {
 function readValueTail(tokens: Token[], n: number): UnitRead | null {
     let j = n + 1;
     const hyphenated = isHyphen(tokens[j]) && glued(tokens[j]) && glued(tokens[j + 1]);
+    let qualified = false;
     if (hyphenated) {
         j++;
     } else {
         j = skipArticle(tokens, n, j);
+        const system = readSystem(tokens, j); // 3 US gallons, 2 imperial pints, 5 U.S. fl oz
+        if (system !== null) {
+            j = system.next;
+            qualified = true;
+        }
     }
-    const unit = readUnit(tokens, j, hyphenated) ?? (hyphenated ? null : readQuote(tokens, j));
-    if (unit === null) {
-        return null;
+    const unit = readUnit(tokens, j, hyphenated) ?? (hyphenated || qualified ? null : readQuote(tokens, j));
+    if (unit === null || (qualified && !unit.terms.some(t => systemUnits.has(t.unit)))) {
+        return null; // not “3 British pounds”: only a unit that differs between the systems takes a qualifier
     }
     let next = afterAbbreviationDot(tokens, unit.next);
+    const after = isHyphen(tokens[next]) && glued(tokens[next]) && glued(tokens[next + 1]) ? readSystem(tokens, next + 1) : null;
+    if (after !== null) {
+        next = after.next; // 30 mpg-US, 36 mpg-imp, as Wikipedia writes them
+    } else if (tokens[next]?.kind === 'open') {
+        const inBrackets = readSystem(tokens, next + 1); // 1 gal (US)
+        if (inBrackets !== null && tokens[inBrackets.next]?.kind === 'close') {
+            next = inBrackets.next + 1;
+        }
+    }
     const doubts = [...unit.doubts];
     // 33-foot-wide, lb-bag, in-flight, stone-to-building: the context rules decide
     while (isHyphen(tokens[next]) && glued(tokens[next]) && glued(tokens[next + 1])
@@ -267,6 +282,35 @@ function readValueTail(tokens: Token[], n: number): UnitRead | null {
         }
     }
     return { terms: unit.terms, next, doubts };
+}
+
+/** US, U.S., UK, U.K., imperial, imp, British, American: which system a gallon, pint or cup is in */
+function readSystem(tokens: Token[], k: number): { system: System, next: number } | null {
+    const t = tokens[k];
+    if (t?.kind !== 'word') {
+        return null;
+    }
+    const system = systemWords[t.text];
+    if (system !== undefined) {
+        return { system, next: k + 1 };
+    }
+    // U.S. and U.K. arrive as U . S .
+    const [dot, letter, dot2] = [tokens[k + 1], tokens[k + 2], tokens[k + 3]];
+    if (t.text === 'U' && dot?.text === '.' && glued(dot) && glued(letter) && (letter?.text === 'S' || letter?.text === 'K')) {
+        return { system: letter.text === 'S' ? 'us' : 'imperial', next: dot2?.text === '.' && glued(dot2) ? k + 4 : k + 3 };
+    }
+    return null;
+}
+
+/** The system named inside an expression, if any */
+function systemIn(tokens: Token[], first: number, last: number): System | undefined {
+    for (let k = first; k <= last; k++) {
+        const system = readSystem(tokens, k);
+        if (system !== null) {
+            return system.system;
+        }
+    }
+    return undefined;
 }
 
 /** “three quarters of an inch”, “half a mile”: skip “of” and “a”/“an” after a fraction */
@@ -397,6 +441,7 @@ function make(tokens: Token[], shape: Shape, valueIndices: number[], terms: Unit
     if (dimension === null) {
         return null;
     }
+    const system = systemIn(tokens, first, last);
     return {
         shape,
         values: valueIndices.map(k => ({ number: tokens[k]!.number!, span: tokens[k]!.span })),
@@ -405,5 +450,6 @@ function make(tokens: Token[], shape: Shape, valueIndices: number[], terms: Unit
         span: { start: tokens[first]!.span.start, end: tokens[last]!.span.end },
         tokens: { first, last },
         doubts: [...new Set(doubts)],
+        ...(system === undefined ? {} : { system }),
     };
 }

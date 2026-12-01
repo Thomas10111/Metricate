@@ -5,7 +5,7 @@ import { describe, test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { defaultOptions } from '../../engine/src/index.ts';
 import { textBlocks } from '../src/blocks.ts';
-import { convertElement } from '../src/page.ts';
+import { convertElement, reconvertLabelled } from '../src/page.ts';
 
 /** innerHTML writes the no-break space before the unit as &nbsp; */
 const NBSP = '&nbsp;';
@@ -63,8 +63,28 @@ describe('page conversion', () => {
     test('several values in one block land in the right nodes', () => {
         assert.equal(converted('<li>Low: <b>54 °F</b>, High: <b>59 °F</b></li>'), `<li>Low: <b>54 °F (12${NBSP}°C)</b>, High: <b>59 °F (15${NBSP}°C)</b></li>`);
     });
+    test('a value that depends on the system gets a clickable US or UK label', () => {
+        const b = body('<p>2 pints of milk and a 6 ft wall</p>');
+        convertElement(b, defaultOptions);
+        const value = b.querySelector('metricate-value');
+        assert.equal(value?.textContent, ' (950 mL US)');
+        assert.match(value?.getAttribute('title') ?? '', /Click to use UK/);
+        assert.equal(b.textContent, '2 pints (950 mL US) of milk and a 6 ft (1.83 m) wall');
+        assert.equal(b.querySelectorAll('metricate-value').length, 1, 'feet need no label');
+    });
+    test('switching the system converts only the labelled values again', () => {
+        const b = body('<ul><li>2 pints of <b>milk</b></li><li>a <a href="#">1 gallon</a> jug, 3 US gallons, 5 ft</li></ul>');
+        convertElement(b, defaultOptions);
+        reconvertLabelled(b, { ...defaultOptions, imperial: true });
+        assert.equal(b.textContent, '2 pints (1.14 L UK) of milka 1 gallon (4.55 L UK) jug, 3 US gallons (11.4 L), 5 ft (1.52 m)');
+        reconvertLabelled(b, defaultOptions);
+        assert.equal(b.textContent, '2 pints (950 mL US) of milka 1 gallon (3.8 L US) jug, 3 US gallons (11.4 L), 5 ft (1.52 m)');
+        const once = b.innerHTML;
+        convertElement(b, defaultOptions);
+        assert.equal(b.innerHTML, once, 'converting again changes nothing');
+    });
     test('converting twice changes nothing more', () => {
-        const html = '<p>a 6 ft wall, 3-5 lbs, 4 mi<sup>3</sup>, 98.6°F, 3 x 4 ft, 44/44/43 mpg, 60 mph, -500 to 2,000 ft, 5 acres</p>';
+        const html = '<p>a 6 ft wall, 3-5 lbs, 2 pints, 4 mi<sup>3</sup>, 98.6°F, 3 x 4 ft, 44/44/43 mpg, 60 mph, -500 to 2,000 ft, 5 acres</p>';
         const once = converted(html);
         assert.equal(converted(once), once);
         assert.notEqual(once, html);

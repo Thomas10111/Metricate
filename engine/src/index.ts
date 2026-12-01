@@ -7,7 +7,7 @@
 import type { Conversion, Insertion, Options, Quantity } from './types.ts';
 import { applyContextRules } from './context.ts';
 import { convert } from './converter.ts';
-import { formatMetric } from './formatter.ts';
+import { formatMetric, systemLabels } from './formatter.ts';
 import { parseQuantities, selectQuantities } from './parser.ts';
 import { tokenize } from './tokenizer.ts';
 
@@ -36,7 +36,11 @@ export function conversionsFor(text: string, options: Options = defaultOptions):
 
 /** The metric text to insert for each quantity */
 export function insertionsFor(text: string, options: Options = defaultOptions): Insertion[] {
-    return conversionsFor(text, options).map(c => ({ at: c.at, text: formatMetric(c.metric) }));
+    return conversionsFor(text, options).map(c => ({
+        at: c.at,
+        text: formatMetric(c.metric),
+        ...(c.metric.system === undefined ? {} : { label: systemLabels[c.metric.system] }),
+    }));
 }
 
 /** Apply insertions to the text at positions of the original text; several at one position keep their order */
