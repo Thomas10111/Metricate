@@ -38,15 +38,82 @@ metric units. No regular expression tries to match whole expressions.
    `engine/src/formatter.ts`): convert to SI, pick a suitable metric unit
    (mm, cm, m or km, and so on) and round so the error stays under 1 %,
    keeping at least the precision of the original. Temperatures are rounded
-   to whole degrees. Gallons, pints, cups and mpg differ between US and UK:
-   unless the text says which ("3 US gallons"), Metricate assumes UK on
-   `.uk` sites and US elsewhere, shows the assumption in a small
-   badge ("2 pints (950 mL [US pints])"), and a click on such a value
-   switches the page.
+   to whole degrees. Where US and UK units differ, see
+   [US or UK units](#us-or-uk-units).
 7. **Insertion**: the value goes in brackets right after the expression,
    "6 ft (1.83 m)", but never inside a link or a superscript. A watcher
    converts content that the page adds later. Converting a page twice
    changes nothing, because the rules recognize the values already there.
+
+## US or UK units
+
+Length, area and mass are the same in both systems, so feet, pounds and
+acres need no decision. Volumes are not:
+
+| Unit | US | UK (imperial) | Difference |
+|---|---|---|---|
+| gallon | 3.785 L | 4.546 L | 20 % |
+| quart, pint | 946 mL, 473 mL | 1.137 L, 568 mL | 20 % |
+| cup | 237 mL | 284 mL | 20 % |
+| fluid ounce | 29.6 mL | 28.4 mL | 4 % |
+| mpg | 1 mpg = 0.425 km/L | 1 mpg = 0.354 km/L | 20 % |
+
+All of these are far beyond the 1 % rounding limit, so a wrong guess gives
+a visibly wrong value. Metricate decides in this order:
+
+1. **The text says it.** "3 US gallons", "5 U.S. gallons", "2 imperial
+   pints", "12 UK cups", "36 mpg‑imp", "1 gal (US)": converted with that
+   system, with no badge. A qualifier only counts before a unit that
+   differs, so "3 British pounds" stays money.
+2. **Otherwise the system is assumed**, by unit:
+   - **Pints, quarts, gallons, fl oz and mpg:** UK on `.uk` sites, US
+     everywhere else. On a British site these are imperial almost every
+     time (beer and milk pints, mpg figures).
+   - **Cups: US everywhere, also on `.uk` sites.** British recipes weigh in
+     grams and measure in millilitres; the imperial cup (284 mL) is
+     practically unused. A cup on a British page usually comes from an
+     American recipe.
+3. **The assumption is always visible**, as a badge after the value:
+   "2 cups (470 mL [US cups])", "1 pint (570 mL [UK pint])".
+4. **A click on a badge switches the whole page.** Clicking a US badge
+   makes everything UK, clicking a UK badge everything US, so after a click
+   the page is in one system. Values that name their system in the text
+   never switch. The click is not remembered after a reload.
+
+### Decisions about the badge
+
+- **No menus, settings or instructions.** The add-on should explain itself;
+  the badge is the only control.
+- **The badge names the unit that differs**: "US cups", "UK pint",
+  "US gallons", "US mpg". "US" alone left open what it refers to, and
+  "assumed US units" was longer than the value itself. "US cups" is a term
+  people know from recipes, and "UK cups" is its obvious counterpart.
+- **Singular for 1 and less**, plural otherwise: "1 cup" and "½ cup" give
+  "US cup", "2 cups" and "1½ cups" give "US cups". Units without a plural
+  stay as they are ("US fl oz", "US mpg").
+- **Full words** for pint, quart and gallon, even when the page abbreviates:
+  "5 gal" gives "US gallons", because the badge should be clear on its own.
+- **After the value, not before**: the value is what the reader came for,
+  and the badge is a note on how it was calculated. Every other inserted
+  value also starts with the number.
+- **A frame in the text colour**, because a frame reads as something to
+  click. A dotted underline was too subtle and disappears under a link's
+  own underline. The frame works in links, headings, small print and on
+  dark backgrounds.
+- **Page-wide switching**: most pages use one system throughout, so one
+  click should fix all values. Pages that mix systems, such as comparisons
+  and Wikipedia, usually name the system in the text.
+
+### Signals that were considered and not used
+
+- **`<html lang="en-GB">`**: most sites, British ones included, only write
+  `lang="en"`. Of the UK sites checked, only the BBC set `en-GB`, and it is
+  already on a `.uk` domain.
+- **The browser's language**: it describes the reader, not the page.
+- **Clues in the text** such as "litre", "colour" or "£": too easily wrong,
+  since US pages quote British prices and Wikipedia mixes spellings.
+- **Metric cups** (250 mL, used in Australia, New Zealand and Canada) and
+  the Australian 20 mL tablespoon are not handled yet.
 
 ## Layout
 
