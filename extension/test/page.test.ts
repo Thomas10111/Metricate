@@ -30,6 +30,17 @@ describe('block reader', () => {
     test('a superscript 2 or 3 reads as ² or ³', () => {
         assert.deepEqual(textBlocks(body('<p>4 mi<sup>3</sup> and 2 ft<sup>2</sup>, note<sup>12</sup></p>')).map(b => b.text), ['4 mi³ and 2 ft², note12']);
     });
+    test('<link> and <meta> do not split a block', () => {
+        // en.wikipedia.org/wiki/Pint: “570 mL[citation needed] (20 fl oz)”, with two <link> elements before the footnote
+        assert.deepEqual(textBlocks(body('<p>get 570 mL<link rel="x"><meta><sup>[citation needed]</sup> (20 fl oz).</p>')).map(b => b.text),
+            ['get 570 mL[citation needed] (20 fl oz).']);
+    });
+    test('a hidden inline element is skipped and splits the block; hidden block content is still read', () => {
+        // en.wikipedia.org/wiki/Pint: the section number before “Imperial pint” in the table of contents is hidden
+        const html = '<div><span style="display:none">2.1</span> <span>Imperial pint</span></div>'
+            + '<p>a <span style="visibility:hidden">6 ft</span> wall</p><div style="display:none"><p>7 ft</p></div>';
+        assert.deepEqual(textBlocks(body(html)).map(b => b.text.trim()), ['Imperial pint', 'a', 'wall', '7 ft']);
+    });
     test('excluded elements are skipped and split blocks', () => {
         const html = '<p>5 ft <code>6 ft</code> 7 ft</p><textarea>8 ft</textarea><div contenteditable>9 ft</div>'
             + '<span translate="no">1 ft</span><span class="notranslate">2 ft</span><span role="textbox">3 ft</span><script>var x = "4 ft"</script>';

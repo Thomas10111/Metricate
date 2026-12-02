@@ -13,7 +13,16 @@ const inlineTags = new Set([
     'A', 'ABBR', 'B', 'BDI', 'BDO', 'CITE', 'DATA', 'DFN', 'EM', 'FONT', 'I', 'KBD', 'MARK', 'NOBR', 'Q', 'S',
     'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TIME', 'TT', 'U', 'VAR', 'WBR', 'INS', 'DEL', 'LABEL',
     'METRICATE-VALUE', 'METRICATE-LABEL',
+    'LINK', 'META', // no text; Wikipedia puts them between “570 mL” and its footnote mark
 ]);
+
+/** An inline element that is not shown, such as a section number hidden by the page's style: “2.1” before
+ *  “Imperial pint” in Wikipedia's table of contents. Only inline elements are checked: hidden block content
+ *  (a collapsed section) is still converted, so it is ready when it opens. */
+function hiddenInline(el: Element): boolean {
+    const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+    return style !== undefined && (style.display === 'none' || style.visibility === 'hidden');
+}
 
 /** The element around a value with a label such as “US cups”; clicking it switches the system.
  *  An element of its own, so page styles for span or abbr do not reach it. */
@@ -74,6 +83,11 @@ export function textBlocks(root: Element): Block[] {
         acceptNode: node => {
             if (node.nodeType !== TEXT_NODE && (node as Element).matches(excludedSelector)) {
                 skippedExcluded = true;
+                return FILTER_REJECT;
+            }
+            // an empty element hides nothing: <link> and <meta> are display: none themselves
+            if (node.nodeType !== TEXT_NODE && node.firstChild !== null && isInline(node as Element) && hiddenInline(node as Element)) {
+                skippedExcluded = true; // skipped with its content, and a boundary
                 return FILTER_REJECT;
             }
             if (node.nodeType === TEXT_NODE) {

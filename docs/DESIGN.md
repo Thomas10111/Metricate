@@ -251,6 +251,13 @@ nothing, which a test checks for every case (the metric value already given
 is recognized). Code: `extension/src/blocks.ts`, `extension/src/page.ts`,
 tests with jsdom in `extension/test/`.
 
+`<link>` and `<meta>` count as inline: they hold no text, and Wikipedia
+puts them between "570 mL" and its footnote mark. An inline element that is
+hidden (`display: none` or `visibility: hidden`) is skipped and is a
+boundary, so the hidden section number in "2.1 Imperial pint" (Wikipedia's
+table of contents) is not read as 2.1 pints. Hidden block content, such as a
+collapsed section, is still converted, so it is ready when it opens.
+
 Text in another language is skipped like code: the nearest `lang`
 attribute decides, so a German page (`<html lang="de">`) stays as it is,
 an English quotation in it (`<p lang="en">`) is converted, and a German

@@ -253,6 +253,9 @@ function readValueTail(tokens: Token[], n: number): UnitRead | null {
     } else {
         j = skipArticle(tokens, n, j);
         const system = readSystem(tokens, j); // 3 US gallons, 2 imperial pints, 5 U.S. fl oz
+        if (system !== null && j === n + 1 && glued(tokens[j])) {
+            return null; // 2.1Imperial pint: a section number glued to a heading, not a quantity
+        }
         if (system !== null) {
             j = system.next;
             qualified = true;

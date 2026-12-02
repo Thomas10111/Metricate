@@ -88,7 +88,9 @@ const metricAlreadyGiven: Rule = {
         if (tokens[k]?.text === ',' && lower(tokens[k + 1]) === 'or') {
             k++;
         }
-        if (opens || lower(tokens[k]) === 'or') {
+        // inside a bracket, also a semicolon or comma: 90 nmi (100 mi; 170 km)
+        const inBracket = tokens[firstValueIndex(q, tokens) - 1]?.kind === 'open' && (tokens[k]?.text === ';' || tokens[k]?.text === ',');
+        if (opens || inBracket || lower(tokens[k]) === 'or') {
             k++;
             while (approximateWords.has(lower(tokens[k])) || ['~', '≈', '.'].includes(tokens[k]?.text ?? '')) {
                 k++;
@@ -126,13 +128,23 @@ function metricBefore(tokens: Token[], f: number): boolean {
     if (!(separator?.kind === 'slash' || separator?.kind === 'open' || separator?.text === ';' || comma || lower(separator) === 'or')) {
         return false;
     }
-    // the nearest number before the separator, with one to three tokens between that hold a metric unit:
+    // a footnote mark between the metric value and the separator: 570 mL[citation needed] (20 fl oz)
+    let end = f - 1;
+    if (tokens[end - 1]?.text === ']') {
+        for (let j = end - 2; j >= end - 7 && j >= 0; j--) {
+            if (tokens[j]!.text === '[') {
+                end = j;
+                break;
+            }
+        }
+    }
+    // the nearest number before that, with one to three tokens between that hold a metric unit:
     // m, km/h, °C, vertical metres
-    for (let n = f - 2; n >= f - 5 && n >= 0; n--) {
+    for (let n = end - 1; n >= end - 4 && n >= 0; n--) {
         if (tokens[n]!.kind !== 'number') {
             continue;
         }
-        const between = tokens.slice(n + 1, f - 1);
+        const between = tokens.slice(n + 1, end);
         const unit = between.some((_, i) => isMetricUnitAt(tokens, n + 1 + i));
         const plain = between.every(t => isWord(t) || t.kind === 'slash' || isHyphen(t) || (t.kind === 'punctuation' && '°º'.includes(t.text)));
         // a comma only inside a bracket: (6,382.3 km, 3,965.8 mi), not “we walked 3 km, 2 miles of it uphill”
