@@ -1,6 +1,6 @@
 {
   "name": "metricate",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "license": "MIT",
   "description": "Adds metric values next to US customary and imperial units on web pages",
