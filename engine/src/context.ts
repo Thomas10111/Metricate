@@ -47,7 +47,16 @@ const nameBeforeNumber: Rule = {
         const continuation = glued(tokens[k]) && (tokens[k - 1]?.kind === 'quote' || tokens[k - 1]?.kind === 'unit') && tokens[k - 2]?.kind === 'number';
         // Four Mile Trail, Seven Mile Bridge: a number word and a unit, both capitalized
         const title = /^\p{Lu}\p{Ll}/u.test(tokens[k]?.text ?? '') && /^\p{Lu}/u.test(tokens[k + 1]?.text ?? '');
-        return name || continuation || title ? rejectExpression : q;
+        if (name || title) {
+            return rejectExpression;
+        }
+        // kW⋅h/100 mi: the “per” part of a unit; 181⁄2 ft: the end of a fraction glued to a whole number
+        // but not after other words: 3 Years/36,000 Miles, Cost/100 Miles
+        const unitBefore = tokens[k - 2]?.unit !== undefined || isMetricUnitAt(tokens, k - 2) || /^(?:h|hr|hour|kwh|wh)$/i.test(tokens[k - 2]?.text ?? '');
+        const afterSlash = (tokens[k - 1]?.kind === 'slash' || '⁄∕'.includes(tokens[k - 1]?.text || 'x')) && glued(tokens[k - 1]) && glued(tokens[k])
+            && (unitBefore || tokens[k - 2]?.kind === 'number');
+        // only this candidate: the whole expression it continues (5'10", 6′2″) is a candidate of its own
+        return continuation || afterSlash ? null : q;
     },
 };
 
@@ -98,6 +107,12 @@ const metricAlreadyGiven: Rule = {
             if (tokens[k]?.kind === 'number' && isMetricUnitAt(tokens, skipMetricNumbers(tokens, k))) {
                 return rejectExpression;
             }
+            // later in the bracket: 350 miles (304 nmi; 563 km), 25 miles (that's more than 132,000 feet, or 40 kilometers)
+            for (let j = k; opens && j < k + 16 && tokens[j] !== undefined && tokens[j]!.kind !== 'close' && tokens[j]!.kind !== 'open'; j++) {
+                if (tokens[j]!.kind === 'number' && isMetricUnitAt(tokens, skipMetricNumbers(tokens, j))) {
+                    return rejectExpression;
+                }
+            }
         }
         return metricBefore(tokens, firstValueIndex(q, tokens)) ? rejectExpression : q;
     },
@@ -122,6 +137,10 @@ function metricBefore(tokens: Token[], f: number): boolean {
             break;
         }
         f = j;
+    }
+    // words such as “approximately” between the separator and the value: 4.54609 L (approximately 277.4194 cu in)
+    while (approximateWords.has(lower(tokens[f - 1])) && lower(tokens[f - 1]) !== 'or') {
+        f--;
     }
     const separator = tokens[f - 1];
     const comma = separator?.text === ',';

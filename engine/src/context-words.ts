@@ -50,4 +50,6 @@ export const metricWords = new Set([
     'metre', 'metres', 'meter', 'meters', 'kilometre', 'kilometres', 'kilometer', 'kilometers',
     'gram', 'grams', 'kilogram', 'kilograms', 'tonne', 'tonnes', 'litre', 'litres', 'liter', 'liters',
     'millilitre', 'millilitres', 'milliliter', 'milliliters', 'hectare', 'hectares', 'kilowatt', 'kilowatts',
+    'watt', 'watts', 'megawatt', 'megawatts', 'pascal', 'pascals', 'kilopascal', 'kilopascals',
+    'megapascal', 'megapascals', 'hectopascal', 'hectopascals', 'newton', 'newtons', 'kn', 'joule', 'joules', 'kj',
 ]);

@@ -50,7 +50,8 @@ export interface Piece {
 
 export interface Block {
     pieces: Piece[];
-    /** The joined text, with a superscript 2 or 3 written as ² or ³ (same length, so positions match) */
+    /** The joined text, with a superscript 2 or 3 written as ² or ³ (same length, so positions match), and a space
+     *  between a whole number and a fraction in separate elements (separateFractions) */
     text: string;
 }
 
@@ -71,7 +72,7 @@ export function textBlocks(root: Element): Block[] {
     let current: Block = { pieces: [], text: '' };
     const flush = () => {
         if (current.pieces.length > 0) {
-            blocks.push(current);
+            blocks.push(separateFractions(current));
         }
         current = { pieces: [], text: '' };
     };
@@ -129,6 +130,23 @@ export function textBlocks(root: Element): Block[] {
     return blocks;
 }
 
+/** A space between a whole number and a fraction in an element of its own: Wikipedia writes 18½ as
+ *  18<span class="frac">1⁄2</span>, which would read as “181⁄2”. The space is in the block text only, between two
+ *  pieces; applyToBlock puts a value at that position at the end of the piece before it. */
+function separateFractions(block: Block): Block {
+    let text = '';
+    const pieces: Piece[] = [];
+    for (const [i, piece] of block.pieces.entries()) {
+        const rest = block.text.slice(piece.start);
+        if (i > 0 && /\d$/.test(text) && /^\d+\s?[⁄/]\s?\d/.test(rest)) {
+            text += ' ';
+        }
+        pieces.push({ node: piece.node, start: text.length });
+        text += block.text.slice(piece.start, block.pieces[i + 1]?.start ?? block.text.length);
+    }
+    return { pieces, text };
+}
+
 /** The nearest ancestor that is not inline */
 export function blockOf(node: Node): Element | null {
     let el = node.nodeType === TEXT_NODE ? node.parentElement : node as Element;
@@ -179,7 +197,8 @@ export function applyToBlock(block: Block, insertions: Insertion[]): void {
             continue;
         }
         const node = piece.node;
-        const offset = insertion.at - piece.start;
+        // at most the end of the node: a position after a space that separateFractions added
+        const offset = Math.min(insertion.at - piece.start, node.data.length);
         const closing = closingElement(node, offset);
         const doc = node.ownerDocument;
         const inserted = insertion.label === undefined ? doc.createTextNode(insertion.text) : switchableValue(doc, insertion.text, insertion.label);

@@ -126,6 +126,27 @@ describe('page conversion', () => {
         convertElement(b, defaultOptions);
         assert.equal(b.innerHTML, once, 'converting again changes nothing');
     });
+    test('a metric value in the next or previous table cell counts as given', () => {
+        // en.wikipedia.org/wiki/Statue_of_Liberty: a table with an imperial and a metric column
+        const imperialFirst = '<table><tr><td>Height of copper statue</td><td>151 ft 1 in</td><td>46 m</td></tr></table>';
+        assert.equal(converted(imperialFirst), body(imperialFirst).innerHTML);
+        const metricFirst = '<table><tr><td>Height</td><td>46 m</td><td>151 ft 1 in</td></tr></table>';
+        assert.equal(converted(metricFirst), body(metricFirst).innerHTML);
+    });
+    test('a table cell next to cells without a metric value is converted', () => {
+        assert.equal(converted('<table><tr><td>Height</td><td>6 ft</td><td>tall</td></tr></table>'),
+            `<table><tbody><tr><td>Height</td><td>6 ft (1.83${NBSP}m)</td><td>tall</td></tr></tbody></table>`);
+        assert.equal(converted('<table><tr><td>5 ft</td><td>6 ft</td></tr></table>'),
+            `<table><tbody><tr><td>5 ft (1.52${NBSP}m)</td><td>6 ft (1.83${NBSP}m)</td></tr></tbody></table>`);
+        // only the end of a cell is next to the following cell
+        assert.equal(converted('<table><tr><td>6 ft<br>tall</td><td>2 m</td></tr></table>'),
+            `<table><tbody><tr><td>6 ft (1.83${NBSP}m)<br>tall</td><td>2 m</td></tr></tbody></table>`);
+    });
+    test('a fraction written with elements reads as a mixed number', () => {
+        // en.wikipedia.org/wiki/Gridiron_football: 18½ written as 18<span class="frac">1⁄2</span>
+        assert.equal(converted('<p>18<span class="frac"><span class="num">1</span>⁄<span class="den">2</span></span> ft wide</p>'),
+            `<p>18<span class="frac"><span class="num">1</span>⁄<span class="den">2</span></span> ft (5.6${NBSP}m) wide</p>`);
+    });
     test('converting twice changes nothing more', () => {
         const html = '<p>a 6 ft wall, 3-5 lbs, 2 pints, 4 mi<sup>3</sup>, 98.6°F, 3 x 4 ft, 44/44/43 mpg, 60 mph, -500 to 2,000 ft, 5 acres</p>';
         const once = converted(html);

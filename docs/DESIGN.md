@@ -142,6 +142,9 @@ reject the expression, and every candidate overlapping it is rejected too.
 | ′ after a degree sign | 54°40′ | skip, arcminutes |
 | Metric value in brackets right after | 2 ft 7 in (0.79 m) | skip, already given |
 | Metric value right before, then `/`, `(`, `;`, "or", or a comma inside a bracket | 2,820 m or 9,250 ft; 160 km/h (100 mph); between 7,000 and 8,600 m (23,000 and 28,200 ft) | skip, already given |
+| Metric value anywhere in the bracket right after | 350 miles (304 nmi; 563 km) | skip, already given |
+| A distance after a slash and a unit | 26 kW⋅h/100 mi | skip, the "per" part of a unit |
+| A number glued to a number and ⁄ | 181⁄2 ft (18½ without its elements) | skip, part of a fraction |
 | ’ or " closing a quotation | ‘north of 15’ votes; the “747” project | skip, a quotation mark |
 | " after a number of 1000 or more | NY 10118" | skip |
 | Unit joined to a word that changes it | in-flight, lb-ft, foot-pounds | skip |
@@ -257,6 +260,20 @@ hidden (`display: none` or `visibility: hidden`) is skipped and is a
 boundary, so the hidden section number in "2.1 Imperial pint" (Wikipedia's
 table of contents) is not read as 2.1 pints. Hidden block content, such as a
 collapsed section, is still converted, so it is ready when it opens.
+
+A whole number and a fraction in an element of its own get a space between
+them in the block text: Wikipedia writes 18½ as
+`18<span class="frac">1⁄2</span>`, which would otherwise read as "181⁄2".
+The space exists only in the block text; a value at its position goes at the
+end of the node before it.
+
+A table with an imperial and a metric column ("151 ft 1 in" | "46 m") puts
+the metric value in a cell of its own. For a block at the end of a table
+cell, the engine reads the next cell as if it were in brackets after it
+("151 ft 1 in (46 m)"), and for a block at the start, the previous cell
+before it ("46 m (151 ft 1 in"). The existing rule for a metric value
+already given then decides; only the block's own values are inserted. Only
+cells of up to 40 characters count.
 
 Text in another language is skipped like code: the nearest `lang`
 attribute decides, so a German page (`<html lang="de">`) stays as it is,

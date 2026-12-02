@@ -142,7 +142,8 @@ function readAsciiFraction(text: string, start: number): NumberRead | null {
     if (fractionSlashes.includes(text[start - 1] ?? 'x') || isDigit(text[start - 1])) {
         return null;
     }
-    const match = /^(\d{1,3})\s?[/÷∕⁄]\s?(\d{1,3})(?!\d)(?![.,]\d)/.exec(text.slice(start));
+    // the fraction slash ⁄ is only ever a fraction, so it takes larger numbers: 1⁄9600 pint
+    const match = /^(\d{1,3})\s?[/÷∕]\s?(\d{1,3})(?!\d)(?![.,]\d)/.exec(text.slice(start)) ?? /^(\d{1,5})⁄(\d{1,5})(?!\d)(?![.,]\d)/.exec(text.slice(start));
     if (match === null) {
         return null;
     }
@@ -152,7 +153,7 @@ function readAsciiFraction(text: string, start: number): NumberRead | null {
     }
     const numerator = Number(match[1]);
     const denominator = Number(match[2]);
-    if (numerator < 1 || numerator >= denominator || denominator > 128) {
+    if (numerator < 1 || numerator >= denominator || (denominator > 128 && !match[0].includes('⁄'))) {
         return null; // 53/46 ft³ is a list, 24/7 is not a fraction
     }
     return { end, number: { value: numerator / denominator, sigFigs: 0 } };

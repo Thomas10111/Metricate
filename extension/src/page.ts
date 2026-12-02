@@ -38,7 +38,11 @@ export function convertElement(root: Element, options: Options, hooks: Hooks = {
             continue;
         }
         try {
-            const insertions = engine(block.text, options);
+            // the neighbouring table cells as context: “151 ft 1 in” | “46 m” reads as “151 ft 1 in (46 m)”
+            const [before, after] = neighbourCells(block);
+            const insertions = before === '' && after === '' ? engine(block.text, options) : engine(`${before}${block.text}${after}`, options)
+                .filter(i => i.at > before.length && i.at <= before.length + block.text.length) // only the block's own values
+                .map(i => ({ ...i, at: i.at - before.length }));
             if (insertions.length > 0) {
                 applyToBlock(block, insertions);
                 count += insertions.length;
@@ -48,6 +52,26 @@ export function convertElement(root: Element, options: Options, hooks: Hooks = {
         }
     }
     return count;
+}
+
+/** A table with a column for the imperial and one for the metric values: the text of the cell before, as
+ *  “46 m (”, and of the cell after, as “ (46 m)”, so the engine sees the metric value as already given. Only for a
+ *  block at the start or end of its cell, and only short cells; otherwise empty. */
+function neighbourCells(block: Block): [string, string] {
+    const first = block.pieces[0]?.node;
+    const cell = first?.parentElement?.closest('td, th');
+    if (cell === null || cell === undefined) {
+        return ['', ''];
+    }
+    const own = cell.textContent?.trim() ?? '';
+    const text = block.text.trim();
+    const short = (el: Element | null): string => {
+        const t = el !== null && /^T[DH]$/i.test(el.tagName) ? el.textContent?.trim() ?? '' : '';
+        return t.length <= 40 ? t : '';
+    };
+    const previous = own.startsWith(text) ? short(cell.previousElementSibling) : '';
+    const next = own.endsWith(text) ? short(cell.nextElementSibling) : '';
+    return [previous === '' ? '' : `${previous} (`, next === '' ? '' : ` (${next})`];
 }
 
 /** Convert the values with a label such as “US cups” again with other options: remove them, then convert their blocks.

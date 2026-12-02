@@ -32,6 +32,16 @@ export const metricFirst: Case[] = [
     one('One US liquid pint of water weighs 1.043 pounds (473.1 g) (16.69 oz)', '1.043 pounds', 473.1, 'g', {
         ...pint, limitation: 'two brackets in a row: the metric value is in the first one; telling it from “231 cubic inches (3.79 L) (3 in × 7 in × 11 in)”, a different quantity, needs the dimension of the metric unit',
     }),
+    // the metric value later in the bracket, after another value or words
+    none('guaranteed to broadcast over a radius of 350 miles (304 nmi; 563 km)', { source: 'en.wikipedia.org/wiki/Titanic, 2026-12-02' }),
+    none("Olympus Mons stands more than 25 miles (that's more than 132,000 feet, or 40 kilometers) high", { source: 'science.nasa.gov/mars/facts, 2026-12-02' }),
+    // metric units written out, and words between the separator and the value
+    none('the water pressure is over 5,300 pounds per square inch (37 megapascals)', { source: 'en.wikipedia.org/wiki/Titanic, 2026-12-02' }),
+    none('exactly 4.54609 L (approximately 277.4194 cu in)', { source: 'en.wikipedia.org/wiki/Imperial_units, 2026-12-02' }),
+    // a distance after a slash is the “per” part of a unit
+    none('Efficiency 26 kW⋅h/100 mi (16 kWh/100 km)', { source: 'en.wikipedia.org/wiki/Tesla_Model_3, 2026-12-02' }),
+    none('uses 26 kWh/100 mi on the highway', { note: 'energy per distance; Metricate does not convert it' }),
+    one('Nissan LEAF 75kWh (18 inch Wheels)', '18 inch', 45.72, 'cm', { source: 'fueleconomy.gov, 2026-12-02', note: 'kWh before the bracket is energy, not a metric value of the wheels' }),
     // and where the metric value before is not the same quantity
     one('a 10 km run or a 5 mile walk', '5 mile', 8.04672, 'km', { note: 'not right before the imperial value' }),
     one('we walked 3 km and then 2 miles (along the river)', '2 miles', 3.218688, 'km'),
@@ -51,6 +61,20 @@ export const foundInUse: Case[] = [
     none('‚Nummer 5’ lebt', { note: 'German single quotation marks ‚…‘, closed with ’' }),
     one('ein 27“ Monitor', '27“', 68.58, 'cm', { note: 'German pages write inches as “ too; no „ is open' }),
     one('„Top“ ist der 27“ Monitor', '27“', 68.58, 'cm', { note: 'the quotation „Top“ is closed before the number' }),
+
+    // feet and inches without a space
+    one('he is 5\'10" tall', '5\'10"', 1.778, 'm', { note: 'the usual way to write a height' }),
+    one('he is 6′2″ tall', '6′2″', 1.8796, 'm'),
+    { text: 'Measurement of lifeboats: 1–2: 25\'2" long by 7\'2" wide by 3\'2" deep; 326.6 cubic feet (9.25 m³)', expect: [
+        { after: '25\'2"', values: [7.6708], unit: 'm' },
+        { after: '7\'2"', values: [2.1844], unit: 'm' },
+        { after: '3\'2"', values: [0.9652], unit: 'm' },
+    ], source: 'en.wikipedia.org/wiki/Titanic, 2026-12-02', note: 'three values, each feet and inches; the words between keep them from being one size' },
+
+    // fractions with ⁄ (Wikipedia's frac template)
+    one('minim (1⁄9600 pint)', '1⁄9600 pint', 0.04928921594, 'mL', { source: 'en.wikipedia.org/wiki/Imperial_units, 2026-12-02', note: 'a denominator of four digits' }),
+    one('a length of 39 47⁄127 inches', '39 47⁄127 inches', 100, 'cm', { note: 'a mixed number with a large denominator' }),
+    none('At back of end zones 181⁄2 ft. wide', { source: 'en.wikipedia.org/wiki/Gridiron_football, 2026-12-02', note: '18½ with the elements of the page removed: better nothing than “2 ft”' }),
 
     // a system word glued to a number is not a qualifier
     none('2.1Imperial pint', { ...pint, note: 'a section number in Wikipedia’s table of contents, hidden on the page' }),
