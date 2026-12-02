@@ -141,6 +141,7 @@ reject the expression, and every candidate overlapping it is rejected too.
 | Currency before the number | $3,750 Foot | skip, it is a price |
 | ′ after a degree sign | 54°40′ | skip, arcminutes |
 | Metric value in brackets right after | 2 ft 7 in (0.79 m) | skip, already given |
+| Metric value right before, then `/`, `(`, `;`, "or", or a comma inside a bracket | 2,820 m or 9,250 ft; 160 km/h (100 mph); between 7,000 and 8,600 m (23,000 and 28,200 ft) | skip, already given |
 | ’ or " closing a quotation | ‘north of 15’ votes; the “747” project | skip, a quotation mark |
 | " after a number of 1000 or more | NY 10118" | skip |
 | Unit joined to a word that changes it | in-flight, lb-ft, foot-pounds | skip |
@@ -162,6 +163,14 @@ same applies to ' ’ and " as feet and inches, and to number words such as
 name of a website, a stress in psi written out in a headline ("18,000-Pound
 Stress to the Square Inch"), and model numbers such as "Boeing 777-300 ft",
 which look like "Route 66-5 miles". Each is too rare to justify a rule.
+
+**Beyond the tokens.** Some mistakes need the meaning of the sentence, not
+the tokens around a value: idioms ("killed both birds with one stone" is not
+6.4 kg) and feet as a body part ("the first person to put two feet on the
+summit"). They are todo cases in `engine/test/cases/found-in-use.ts`; rules
+for single phrases would only move the problem, so they wait for a
+different approach. Also outside a block's text: a map scale that shows
+"60km" and "37miles" in separate elements.
 
 ## Formatter and inserter
 

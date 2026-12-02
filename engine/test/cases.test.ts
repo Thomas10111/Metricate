@@ -10,7 +10,7 @@ import { basics } from './cases/basics.ts';
 import { quotationMarks, ranges, hyphensAndNames, numberSyntax, volumes } from './cases/found-in-fork.ts';
 import { knownBugs } from './cases/known-bugs.ts';
 import { realPages } from './cases/real-pages.ts';
-import { foundInUse } from './cases/found-in-use.ts';
+import { foundInUse, idioms, metricFirst } from './cases/found-in-use.ts';
 
 /** Metric units as [base unit, size in the base unit] */
 const unitSizes: Record<string, [string, number]> = {
@@ -89,6 +89,8 @@ const groups: [string, Case[]][] = [
     ['known bugs of the fork', knownBugs],
     ['real pages', realPages],
     ['found in use', foundInUse],
+    ['metric value first', metricFirst],
+    ['idioms', idioms],
 ];
 
 /** Expected values must be exact, not rounded: with a 1 % tolerance, a value rounded by 0.5 % lets

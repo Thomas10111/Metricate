@@ -97,19 +97,50 @@ const metricAlreadyGiven: Rule = {
                 return rejectExpression;
             }
         }
-        // before: “300 m/984 ft” or “100 km (62 miles)”
-        const f = firstValueIndex(q, tokens);
-        const before = tokens[f - 1];
-        if (before?.kind === 'slash' || before?.kind === 'open' || before?.text === ';') { // 300 m/984 ft, 100 km (62 miles), (9,300 km; 5,800 mi)
-            for (let unit = f - 2; unit >= f - 3 && unit > 0; unit--) {
-                if (tokens[unit - 1]?.kind === 'number' && isMetricUnitAt(tokens, unit)) {
-                    return rejectExpression;
-                }
-            }
-        }
-        return q;
+        return metricBefore(tokens, firstValueIndex(q, tokens)) ? rejectExpression : q;
     },
 };
+
+/** Before the imperial value at f: a metric value and a separator. 300 m/984 ft, 100 km (62 miles),
+ *  (9,300 km; 5,800 mi), 2,820 m or 9,250 ft, (6,382.3 km, 3,965.8 mi), 160 km/h (100 mph),
+ *  1,300 vertical metres (4,200 ft), and ranges: 7,000 and 8,600 m (23,000 and 28,200 ft), 1 cm to 1,500 m (0.4 in to 4,900 ft) */
+function metricBefore(tokens: Token[], f: number): boolean {
+    // the start of a range whose end is the value at f: (23,000 and| 28,200 ft), (0.4 in to| 4,900 ft)
+    for (;;) {
+        let j = f - 1;
+        const connector = tokens[j]?.kind === 'dash' || (tokens[j]?.kind === 'keyword' && ['to', 'and'].includes(tokens[j]!.keyword!));
+        if (!connector) {
+            break;
+        }
+        j--;
+        if (tokens[j]?.unit !== undefined) {
+            j--;
+        }
+        if (tokens[j]?.kind !== 'number') {
+            break;
+        }
+        f = j;
+    }
+    const separator = tokens[f - 1];
+    const comma = separator?.text === ',';
+    if (!(separator?.kind === 'slash' || separator?.kind === 'open' || separator?.text === ';' || comma || lower(separator) === 'or')) {
+        return false;
+    }
+    // the nearest number before the separator, with one to three tokens between that hold a metric unit:
+    // m, km/h, °C, vertical metres
+    for (let n = f - 2; n >= f - 5 && n >= 0; n--) {
+        if (tokens[n]!.kind !== 'number') {
+            continue;
+        }
+        const between = tokens.slice(n + 1, f - 1);
+        const unit = between.some((_, i) => isMetricUnitAt(tokens, n + 1 + i));
+        const plain = between.every(t => isWord(t) || t.kind === 'slash' || isHyphen(t) || (t.kind === 'punctuation' && '°º'.includes(t.text)));
+        // a comma only inside a bracket: (6,382.3 km, 3,965.8 mi), not “we walked 3 km, 2 miles of it uphill”
+        const commaAllowed = !comma || tokens[n - 1]?.kind === 'open';
+        return between.length > 0 && unit && plain && commaAllowed;
+    }
+    return false;
+}
 
 /** A token that can continue an imperial expression such as 2 ft| 7 in: a number, a unit, a quote.
  *  Not “and”: in “5 ft and 10 lbs (4.5 kg)” the bracket belongs to the pounds only. */
