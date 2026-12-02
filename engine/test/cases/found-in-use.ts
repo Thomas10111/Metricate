@@ -8,6 +8,8 @@ const zugspitze = { source: 'en.wikipedia.org/wiki/Zugspitze, 2026-12-02' };
 const seriousEats = { source: 'seriouseats.com, chocolate chip cookies, 2026-12-02' };
 const pint = { source: 'en.wikipedia.org/wiki/Pint, 2026-12-02' };
 const katrina = { source: 'en.wikipedia.org/wiki/Hurricane_Katrina, 2026-12-02' };
+const hoover = { source: 'en.wikipedia.org/wiki/Hoover_Dam, 2026-12-02' };
+const marathon = { source: 'en.wikipedia.org/wiki/Marathon, 2026-12-02' };
 
 /** The metric value comes first and the page gives the imperial one after it: nothing to add */
 export const metricFirst: Case[] = [
@@ -42,6 +44,14 @@ export const metricFirst: Case[] = [
     none('Efficiency 26 kW⋅h/100 mi (16 kWh/100 km)', { source: 'en.wikipedia.org/wiki/Tesla_Model_3, 2026-12-02' }),
     none('uses 26 kWh/100 mi on the highway', { note: 'energy per distance; Metricate does not convert it' }),
     one('Nissan LEAF 75kWh (18 inch Wheels)', '18 inch', 45.72, 'cm', { source: 'fueleconomy.gov, 2026-12-02', note: 'kWh before the bracket is energy, not a metric value of the wheels' }),
+    // a dimension word between the value and the bracket, as Wikipedia's convert template writes it
+    none('some as large as 50 ft square (15 m) and 5 feet (1.5 m) high', { ...hoover, note: '“square” before the bracket' }),
+    none('huge steel buckets 7 feet high (2.1 m) and', hoover),
+    none('Each gate weighs 5,000,000 pounds (2,300 metric tons) and can be operated manually', { ...hoover, note: '“metric tons”' }),
+    none('followed by a lap (586 yards 2 feet; 536 m) of the track', { ...marathon, note: 'yards and feet as one value' }),
+    none('a distance of 42.195 kilometres (c. 26.22 mi), usually run as a road race', { ...marathon, note: '“c.” for circa' }),
+    one('the course of 26 miles 385 yards', '26 miles 385 yards', 42.194988, 'km', { note: 'miles and yards as one value' }),
+    one('a lap of 586 yards 2 feet', '586 yards 2 feet', 536.4480, 'm'),
     // and where the metric value before is not the same quantity
     one('a 10 km run or a 5 mile walk', '5 mile', 8.04672, 'km', { note: 'not right before the imperial value' }),
     one('we walked 3 km and then 2 miles (along the river)', '2 miles', 3.218688, 'km'),
@@ -70,6 +80,13 @@ export const foundInUse: Case[] = [
         { after: '7\'2"', values: [2.1844], unit: 'm' },
         { after: '3\'2"', values: [0.9652], unit: 'm' },
     ], source: 'en.wikipedia.org/wiki/Titanic, 2026-12-02', note: 'three values, each feet and inches; the words between keep them from being one size' },
+
+    // a sign written as a word
+    one('New Hampshire summit fell to minus 108 F, likely lowest recorded', '108 F', -77.78, '°C', { source: 'en.wikipedia.org/wiki/Mount_Washington_(New_Hampshire), 2026-12-02' }),
+    one('a low of minus 20 °F', '20 °F', -28.89, '°C'),
+    // a unit joined to another with ⋅: acre-feet are a volume, not an area
+    none('Total capacity 28,537,000 acre⋅ft (35.200 km3)', hoover),
+    none('a reservoir of 10,000 acre·ft', { note: 'Metricate does not convert acre-feet; better nothing than an area' }),
 
     // fractions with ⁄ (Wikipedia's frac template)
     one('minim (1⁄9600 pint)', '1⁄9600 pint', 0.04928921594, 'mL', { source: 'en.wikipedia.org/wiki/Imperial_units, 2026-12-02', note: 'a denominator of four digits' }),

@@ -200,7 +200,9 @@ function pairRule(tokens: Token[], i: number): Quantity | null {
     }
     const bigUnit = big.terms[0]!.unit;
     const smallUnit = small.terms[0]!.unit;
-    const isLengthPair = (bigUnit === 'foot' || bigUnit === 'yard') && smallUnit === 'inch';
+    // 5 ft 10 in, 1 yd 2 in, 586 yards 2 feet, 26 miles 385 yards
+    const isLengthPair = ((bigUnit === 'foot' || bigUnit === 'yard') && smallUnit === 'inch') || (bigUnit === 'yard' && smallUnit === 'foot')
+        || (bigUnit === 'mile' && (smallUnit === 'yard' || smallUnit === 'foot'));
     const isMassPair = bigUnit === 'pound' && smallUnit === 'ounce';
     if (!isLengthPair && !isMassPair) {
         return null;

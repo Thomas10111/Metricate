@@ -88,6 +88,10 @@ const metricAlreadyGiven: Rule = {
         for (let rest = 0; rest < 6 && continuesExpression(tokens[k]); rest++) {
             k++;
         }
+        // a word between, as Wikipedia's convert template writes it: 50 ft square (15 m), 7 feet high (2.1 m)
+        if (wordsBeforeBracket.has(lower(tokens[k])) && tokens[k + 1]?.kind === 'open') {
+            k++;
+        }
         // footnote marks and unit abbreviations between: 14,406 ft[b] (4,391 m), cubic miles (mi³) (… cubic kilometers)
         for (let aside = skipAside(tokens, k); aside !== null; aside = skipAside(tokens, k)) {
             k = aside;
@@ -139,7 +143,9 @@ function metricBefore(tokens: Token[], f: number): boolean {
         f = j;
     }
     // words such as “approximately” between the separator and the value: 4.54609 L (approximately 277.4194 cu in)
-    while (approximateWords.has(lower(tokens[f - 1])) && lower(tokens[f - 1]) !== 'or') {
+    // also abbreviated: 42.195 kilometres (c. 26.22 mi)
+    while ((approximateWords.has(lower(tokens[f - 1])) && lower(tokens[f - 1]) !== 'or')
+        || (tokens[f - 1]?.text === '.' && approximateWords.has(lower(tokens[f - 2])))) {
         f--;
     }
     const separator = tokens[f - 1];
@@ -172,6 +178,9 @@ function metricBefore(tokens: Token[], f: number): boolean {
     }
     return false;
 }
+
+/** Words that can stand between a value and the bracket with its metric value */
+const wordsBeforeBracket = new Set(['square', 'high', 'tall', 'wide', 'long', 'deep', 'thick', 'across']);
 
 /** A token that can continue an imperial expression such as 2 ft| 7 in: a number, a unit, a quote.
  *  Not “and”: in “5 ft and 10 lbs (4.5 kg)” the bracket belongs to the pounds only. */
@@ -210,6 +219,9 @@ function isMetricUnitAt(tokens: Token[], k: number): boolean {
     }
     if (t.text === 'C') {
         return true; // (175 C): only checked right after a number given as the metric value
+    }
+    if (lower(t) === 'metric' && /^(?:tons?|tonnes?)$/i.test(tokens[j + 1]?.text ?? '')) {
+        return true; // (2,300 metric tons)
     }
     return isWord(t) && metricWords.has(lower(t));
 }
@@ -413,9 +425,34 @@ const joinedWord: Rule = {
     },
 };
 
+/** acre⋅ft, lb·ft: a unit multiplied by another is a different quantity (acre-feet are a volume, not an area),
+ *  which Metricate does not convert */
+const multipliedUnit: Rule = {
+    name: 'unit multiplied by another',
+    apply(q, tokens) {
+        const dot = tokens[q.tokens.last + 1];
+        const next = tokens[q.tokens.last + 2];
+        return dot !== undefined && '⋅·'.includes(dot.text) && glued(dot) && isWord(next) && glued(next) ? rejectExpression : q;
+    },
+};
+
+/** minus 108 F, negative 20 °F: a sign written as a word. Not after a number: 10 minus 3 ft is arithmetic. */
+const signWord: Rule = {
+    name: 'sign written as a word',
+    apply(q, tokens) {
+        const k = firstValueIndex(q, tokens);
+        const word = lower(tokens[k - 1]);
+        if ((word !== 'minus' && word !== 'negative') || tokens[k - 2]?.kind === 'number') {
+            return q;
+        }
+        const [first, ...rest] = q.values;
+        return { ...q, values: [{ ...first!, number: { ...first!.number, value: -Math.abs(first!.number.value) } }, ...rest] };
+    },
+};
+
 const rules: Rule[] = [
     nameBeforeNumber, currencyBeforeNumber, arcminutes, metricAlreadyGiven, temperatureDifference,
-    quoteAsUnit, possibleUnitEvidence, joinedWord,
+    quoteAsUnit, possibleUnitEvidence, joinedWord, multipliedUnit, signWord,
 ];
 
 /** Apply the context rules to the candidates; drops rejected ones and those with unsettled doubts */

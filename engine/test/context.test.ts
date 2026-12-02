@@ -62,6 +62,10 @@ const byRule: [rule: string, text: string, expected: string][] = [
     ['word joined to the unit', 'a 6-foot-tall man', `a 6-foot-tall (1.83${NBSP}m) man`],
     ['word joined to the unit', 'and 53 in-flight accidents', 'and 53 in-flight accidents'],
     ['word joined to the unit', '163 lb-ft of torque', '163 lb-ft of torque'],
+    ['unit multiplied by another', 'a capacity of 28,537,000 acre⋅ft', 'a capacity of 28,537,000 acre⋅ft'],
+    ['unit multiplied by another', 'a 5 acre field', `a 5 acre (2.02${NBSP}ha) field`],
+    ['sign written as a word', 'fell to minus 108 F, a record', `fell to minus 108 F (−78${NBSP}°C), a record`],
+    ['sign written as a word', '10 minus 3 ft', `10 minus 3 ft (91${NBSP}cm)`],
 ];
 
 describe('context rules', () => {

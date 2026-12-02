@@ -145,6 +145,9 @@ reject the expression, and every candidate overlapping it is rejected too.
 | Metric value anywhere in the bracket right after | 350 miles (304 nmi; 563 km) | skip, already given |
 | A distance after a slash and a unit | 26 kW⋅h/100 mi | skip, the "per" part of a unit |
 | A number glued to a number and ⁄ | 181⁄2 ft (18½ without its elements) | skip, part of a fraction |
+| A word such as "square" or "high" between the value and the bracket | 50 ft square (15 m); 7 feet high (2.1 m) | skip, already given |
+| A unit multiplied by another with ⋅ or · | 28,537,000 acre⋅ft | skip, a different quantity |
+| "minus" or "negative" before the number | minus 108 F | negative value |
 | ’ or " closing a quotation | ‘north of 15’ votes; the “747” project | skip, a quotation mark |
 | " after a number of 1000 or more | NY 10118" | skip |
 | Unit joined to a word that changes it | in-flight, lb-ft, foot-pounds | skip |
