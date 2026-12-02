@@ -47,6 +47,14 @@ export interface Block {
 
 const isInline = (el: Element): boolean => inlineTags.has(el.tagName.toUpperCase());
 
+/** Whether text in el is in a language other than English, by the nearest lang attribute: a German page
+ *  (`<html lang="de">`) needs no conversion, but an English quotation in it (`<p lang="en">`) does.
+ *  No lang, an empty one or “und” (undetermined) counts as English. */
+export function inOtherLanguage(el: Element | null): boolean {
+    const lang = el?.closest('[lang]')?.getAttribute('lang')?.trim().toLowerCase() ?? '';
+    return lang !== '' && lang !== 'und' && !/^en(-|$)/.test(lang);
+}
+
 /** The text blocks inside root, in document order. Excluded elements and block boundaries split blocks. */
 export function textBlocks(root: Element): Block[] {
     const doc = root.ownerDocument;
@@ -60,11 +68,23 @@ export function textBlocks(root: Element): Block[] {
     };
     // an excluded element is skipped with its content, and is a boundary: “5 ft <code>x</code> 7 ft” is two blocks
     let skippedExcluded = false;
+    // text in another language is skipped the same way; the answer is the same for all text in one element
+    const otherLanguage = new Map<Element | null, boolean>();
     const walker = doc.createTreeWalker(root, SHOW_ELEMENT_AND_TEXT, {
         acceptNode: node => {
             if (node.nodeType !== TEXT_NODE && (node as Element).matches(excludedSelector)) {
                 skippedExcluded = true;
                 return FILTER_REJECT;
+            }
+            if (node.nodeType === TEXT_NODE) {
+                const parent = node.parentElement;
+                if (!otherLanguage.has(parent)) {
+                    otherLanguage.set(parent, inOtherLanguage(parent));
+                }
+                if (otherLanguage.get(parent)) {
+                    skippedExcluded = true;
+                    return FILTER_REJECT;
+                }
             }
             return FILTER_ACCEPT;
         },

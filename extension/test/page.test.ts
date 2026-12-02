@@ -37,6 +37,29 @@ describe('block reader', () => {
     });
 });
 
+describe('page language', () => {
+    /** Convert a whole page whose <html> has the given lang attribute */
+    function convertedPage(lang: string | null, html: string): string {
+        const attribute = lang === null ? '' : ` lang="${lang}"`;
+        const b = new JSDOM(`<!doctype html><html${attribute}><body>${html}</body></html>`).window.document.body;
+        convertElement(b, defaultOptions);
+        return b.innerHTML;
+    }
+    test('a page in another language stays as it is', () => {
+        assert.equal(convertedPage('de', '<p>Ein Zaun von 6 ft Höhe</p>'), '<p>Ein Zaun von 6 ft Höhe</p>');
+        assert.equal(convertedPage('fr-CA', '<p>6 ft</p>'), '<p>6 ft</p>');
+    });
+    test('English pages, and pages that do not say, are converted', () => {
+        for (const lang of ['en', 'en-GB', 'EN-us', '', 'und', null]) {
+            assert.equal(convertedPage(lang, '<p>6 ft</p>'), `<p>6 ft (1.83${NBSP}m)</p>`, `lang ${lang}`);
+        }
+    });
+    test('the nearest lang attribute decides', () => {
+        assert.equal(convertedPage('de', '<p>Er sagte: <q lang="en">a 6 ft fence</q></p>'), `<p>Er sagte: <q lang="en">a 6 ft (1.83${NBSP}m) fence</q></p>`);
+        assert.equal(convertedPage('en', '<p>6 ft</p><p lang="de">7 ft hoch</p>'), `<p>6 ft (1.83${NBSP}m)</p><p lang="de">7 ft hoch</p>`);
+    });
+});
+
 describe('page conversion', () => {
     test('a plain paragraph', () => {
         assert.equal(converted('<p>a 6 ft wall</p>'), `<p>a 6 ft (1.83${NBSP}m) wall</p>`);

@@ -2,9 +2,43 @@
 
 A Firefox add-on that adds metric values next to US customary and imperial
 units on web pages: "a 14- to 16-mile hike" becomes "a 14- to 16-mile
-(22.5 to 25.8 km) hike".
+(22.5 to 26 km) hike".
 
-Status: early development. The design is in [docs/DESIGN.md](docs/DESIGN.md).
+Status: in testing before the first release. The design is in
+[docs/DESIGN.md](docs/DESIGN.md).
+
+![A recipe with metric values next to cups, ounces and °F](docs/screenshots/1-recipe.png)
+
+## Using Metricate
+
+There is nothing to set up. Once installed, Metricate converts every page
+you open, including content that loads later as you scroll.
+
+- **The original stays.** The metric value goes in brackets after the
+  measurement: "6 ft (1.83 m)", "350 °F (177 °C)", "a 450 sq ft (42 m²)
+  living room". Nothing on the page is replaced.
+- **What it converts:** inches, feet, yards, miles, square feet, acres,
+  cubic feet, ounces, pounds, stone, cups, pints, quarts, gallons, fluid
+  ounces, °F, mph, mpg and horsepower. Teaspoons and tablespoons stay as
+  they are.
+- **What it leaves alone:** values the page already gives in metric, words
+  that only look like units ("born in 1948", "a Boeing 747", prices in
+  pounds), code, input fields, text you are editing, and pages or passages
+  in another language (by the page's `lang` attribute; pages that don't
+  declare one are treated as English).
+- **US or UK.** Gallons, pints, quarts, cups, fluid ounces and mpg differ
+  by up to 20 % between the two. Metricate assumes US units, and UK units
+  on `.uk` sites (cups stay US). A small badge after the value shows the
+  assumption: "2 cups (470 mL `US cups`)". **Click the badge** to switch
+  the whole page to the other system. When the text names the system
+  ("3 US gallons"), there is no badge. The details are in
+  [US or UK units](#us-or-uk-units).
+- **Privacy.** Metricate has no settings, no account and no network
+  access. It reads the text of the page in your browser and changes it
+  there; nothing is stored or sent anywhere.
+
+Something converted wrongly, or a measurement missed? Please report it with
+the sentence as it appears on the page and, if possible, the page's address.
 
 ## How it works
 
@@ -134,6 +168,28 @@ npm run typecheck   # TypeScript type check
 npm run build       # bundle the content script into extension/dist/
 npm run lint        # build, then check the add-on with Mozilla's linter
 ```
+
+### Building from source
+
+This is how the add-on package is made, and what addons.mozilla.org
+reviewers need to check it. Releases are built with Node 26.13.1 and npm
+11.20.0 on Windows 11; any Node 23.6 or newer gives the same result.
+
+```
+npm ci              # exact dependency versions from package-lock.json
+npm run build       # writes extension/dist/contentscript.js
+```
+
+`extension/dist/contentscript.js` is the only generated file in the
+package. esbuild bundles `extension/src/contentscript.ts` with the engine
+into it, without minifying. The rest of the package (`manifest.json` and
+the icons in `extension/icons/`) is used as it is.
+
+`npm run source` writes the source zip for the AMO upload to
+`web-ext-artifacts/metricate-source.zip`. It contains the last commit, so
+commit first.
+
+### Temporary install
 
 For a temporary install, open `about:debugging` in Firefox, choose
 **This Firefox**, then **Load Temporary Add-on**, and pick

@@ -3,7 +3,7 @@
 export default {
     sourceDir: 'extension',
     artifactsDir: 'web-ext-artifacts',
-    ignoreFiles: ['src'],
+    ignoreFiles: ['src', 'test', 'icons/icon.svg'],
     sign: {
         channel: 'unlisted',
     },

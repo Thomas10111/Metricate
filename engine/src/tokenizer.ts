@@ -21,7 +21,7 @@ const signs = '+-−';
 /** Spaces that may separate groups of thousands: space, no-break space, narrow no-break space, thin space */
 const groupSpaces = '    ';
 /** Characters after which a + or - is a sign rather than a dash: “a -5 lb change”, “(-40 °F)” */
-const beforeSign = '([{“‘"\'≈~:=';
+const beforeSign = '([{“‘„‚"\'≈~:=';
 
 const singleCharKinds: [string, TokenKind][] = [
     ['-–—−‐‑', 'dash'],
@@ -30,7 +30,7 @@ const singleCharKinds: [string, TokenKind][] = [
     ['$€£¥', 'currency'],
     ['([{', 'open'],
     [')]}', 'close'],
-    ['\'’‘"“”', 'quote'],
+    ['\'’‘‚"“”„', 'quote'],
 ];
 
 const isDigit = (c: string | undefined): boolean => c !== undefined && c >= '0' && c <= '9';

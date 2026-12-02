@@ -3,6 +3,11 @@
   "name": "Metricate",
   "version": "0.2.1",
   "description": "Adds metric values next to US customary and imperial units on web pages.",
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
   "browser_specific_settings": {
     "gecko": {
       "id": "metricate@thomas10111",

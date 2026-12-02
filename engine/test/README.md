@@ -40,6 +40,7 @@ it. The files in `cases/`:
 | `found-in-fork.ts` | Cases found while fixing the Everything Metric fork: quotation marks, ranges, hyphens and names, number syntax, volumes |
 | `known-bugs.ts` | Cases the fork still got wrong; the reason Metricate uses a tokenizer and a parser |
 | `real-pages.ts` | Sentences from real pages, each checked by hand, with the page as `source` |
+| `found-in-use.ts` | Cases found while using the signed add-on, with the page and date as `source` |
 
 `case.ts` defines the format and two shorthands:
 
@@ -96,5 +97,5 @@ and the note:
 ## Adding a case
 
 Every fix or feature comes with a case. When a page converts something
-wrongly, copy the sentence into `real-pages.ts` with the page as `source`,
+wrongly, copy the sentence into `found-in-use.ts` with the page as `source`,
 write what should happen, and add a `note` saying why. Then make it pass.

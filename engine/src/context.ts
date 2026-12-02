@@ -226,29 +226,38 @@ const quoteAsUnit: Rule = {
     },
 };
 
+/** The marks that close a quotation opened with a low quote: German „…“ and ‚…‘, Polish and Hungarian „…” */
+const lowQuoteClosers: Record<string, string> = { '„': '“”', '‚': '‘’' };
+
 /** Whether the quote at k closes a quotation that was opened before it */
 function insideQuotation(tokens: Token[], k: number): boolean {
     const t = tokens[k]!;
-    const family = "'’‘".includes(t.text) ? "'’‘" : '"”“';
-    let depth = 0;
+    const family = "'’‘‚".includes(t.text) ? "'’‘‚" : '"”“„';
+    const open: string[] = []; // the opening marks of the quotations not yet closed
     for (let j = 0; j < k; j++) {
         const s = tokens[j]!;
         if (s.kind !== 'quote' || !family.includes(s.text)) {
             continue;
         }
-        if (opensQuotation(tokens, j)) {
-            depth++;
-        } else if (depth > 0 && s.text !== '‘' && s.text !== '“') {
-            depth--;
+        const innermost = open.at(-1);
+        if (innermost !== undefined && lowQuoteClosers[innermost]?.includes(s.text)) {
+            open.pop(); // „Top“: in German, “ closes
+        } else if (opensQuotation(tokens, j)) {
+            open.push(s.text);
+        } else if (innermost !== undefined && s.text !== '‘' && s.text !== '“') {
+            open.pop();
         }
     }
-    return depth > 0;
+    return open.length > 0;
 }
 
-/** A quote that opens a quotation: ‘ or “ or a straight quote before a word, not after a number, and not ‘90s or ‘til */
+/** A quote that opens a quotation: „ or ‚, ‘ or “ or a straight quote before a word, not after a number, and not ‘90s or ‘til */
 function opensQuotation(tokens: Token[], j: number): boolean {
     const s = tokens[j]!;
     const next = tokens[j + 1];
+    if (s.text === '„' || s.text === '‚') {
+        return true; // never a unit, and never closes
+    }
     if (tokens[j - 1]?.kind === 'number' && glued(s)) {
         return false; // 10“ ruler: inches
     }

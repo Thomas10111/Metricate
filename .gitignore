@@ -2,3 +2,4 @@ node_modules/
 extension/dist/
 web-ext-artifacts/
 .amo-upload-uuid
+CLAUDE.md

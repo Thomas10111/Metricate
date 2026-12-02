@@ -242,6 +242,16 @@ nothing, which a test checks for every case (the metric value already given
 is recognized). Code: `extension/src/blocks.ts`, `extension/src/page.ts`,
 tests with jsdom in `extension/test/`.
 
+Text in another language is skipped like code: the nearest `lang`
+attribute decides, so a German page (`<html lang="de">`) stays as it is,
+an English quotation in it (`<p lang="en">`) is converted, and a German
+paragraph in an English page is not. No `lang`, an empty one or `und`
+counts as English. The language itself is declared reliably, unlike the
+region (`en-GB`), which is why it decides here but not between US and UK
+units. Found on stern.de (2026-12-02), where the closing German quotation
+mark in „GEN 100“ was read as inches; the tokenizer now also knows „ and ‚
+as opening quotation marks, for English pages that quote German.
+
 ## Testing
 
 - **Cases** (`engine/test/cases/`): every case collected so far, as data:

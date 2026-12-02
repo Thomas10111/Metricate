@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "build": "esbuild extension/src/contentscript.ts --bundle --format=iife --target=firefox142 --outfile=extension/dist/contentscript.js",
     "lint": "npm run build && web-ext lint --config web-ext-config.mjs",
+    "source": "git archive --format=zip --output web-ext-artifacts/metricate-source.zip HEAD",
     "sign": "npm test && npm run typecheck && npm run build && web-ext sign --config web-ext-config.mjs"
   },
   "devDependencies": {
