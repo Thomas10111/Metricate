@@ -315,6 +315,30 @@ units. Found on stern.de (2026-12-02), where the closing German quotation
 mark in „GEN 100“ was read as inches; the tokenizer now also knows „ and ‚
 as opening quotation marks, for English pages that quote German.
 
+### Speed
+
+A content script reaches every page node through a wrapper, so each DOM
+property read costs a few microseconds; on a long page, reading the blocks
+took more time than the engine. The reader therefore reads each property
+once and keeps what is the same for all text in one element (its language,
+its block).
+
+A long page is converted in parts (`conversionParts` in `page.ts`), in
+slices of about 30 ms, top of the page first, so the page keeps reacting.
+An element whose children are blocks is split into them, until the parts
+have at most 5,000 characters. No value continues across a block boundary,
+so each part reads the same as within the whole; a test and a comparison on
+eight real pages (Wikipedia, Project Gutenberg, Hacker News, recipe sites)
+confirm that the result is identical. One inline element between blocks,
+such as Wikipedia's "Jump to content" link, is a part of its own; elements
+without readable text (`<link>`, `<meta>`, a `<span>` with only a `<style>`
+inside) are ignored. Text directly in the element, or two inline elements
+in a row, keep it whole.
+
+Measured in Firefox on 2026-12-04, the longest freeze went from 2.4 s to
+under 0.1 s on the Wikipedia article "United States" (240,000 characters),
+and from 1.7 s to 0.04 s on Moby-Dick (1.2 million characters).
+
 ## Testing
 
 - **Cases** (`engine/test/cases/`): every case collected so far, as data:
@@ -337,8 +361,9 @@ as opening quotation marks, for English pages that quote German.
 - **Real-page cases:** sentences from real pages (Wikipedia, USGS, recipe
   sites, car reviews, weather forecasts, gov.uk) with the expected result.
   Every bug found on a real page becomes a test.
-- **Add-on tests** (`extension/test/`): the block reader, page conversion
-  and the page watcher on small HTML pages in jsdom.
+- **Add-on tests** (`extension/test/`): the block reader, page conversion,
+  conversion in parts and slices, and the page watcher on HTML pages in
+  jsdom.
 - **Live pages:** popular and random pages are loaded in headless Firefox
   with and without the add-on, and the inserted values are reviewed by hand.
   The scripts for this are not part of the repository; every mistake found

@@ -5,7 +5,7 @@
 
 import { defaultOptions } from '../../engine/src/index.ts';
 import { blockOf, blockToReconvert, valueTag } from './blocks.ts';
-import { convertElement, reconvertLabelled } from './page.ts';
+import { conversionParts, convertElement, reconvertLabelled } from './page.ts';
 
 /** Gallons, pints and mpg are imperial on .uk sites and US elsewhere; cups are US everywhere, because British
  *  recipes hardly use cups. A click on a label then chooses one system for everything on the page. */
@@ -50,14 +50,40 @@ function quietly(change: () => void): void {
     }
 }
 
+/** Parts of the page waiting to be converted, in document order */
+const queue: Element[] = [];
+let running = false;
+/** A part this long takes a few milliseconds; a slice of the queue at most about sliceMs, then the page gets its turn */
+const partChars = 5000;
+const sliceMs = 30;
+
+/** Convert roots in slices: the first slice now, the rest after the page has had a turn, so a long page never
+ *  freezes for long. Converting a part twice changes nothing, so a part that the watcher adds again does no harm. */
 function convertQuietly(roots: Iterable<Element>): void {
+    for (const root of roots) {
+        queue.push(...conversionParts(root, partChars));
+    }
+    if (!running) {
+        running = true;
+        convertSlice();
+    }
+}
+
+function convertSlice(): void {
+    const start = performance.now();
     quietly(() => {
-        for (const root of roots) {
-            if (root.isConnected) {
-                convertElement(root, options);
+        while (queue.length > 0 && performance.now() - start < sliceMs) {
+            const part = queue.shift()!;
+            if (part.isConnected) {
+                convertElement(part, options);
             }
         }
     });
+    if (queue.length > 0) {
+        setTimeout(convertSlice, 0);
+    } else {
+        running = false;
+    }
 }
 
 // A click on a value with a label switches the whole page to the other system: clicking “US cups” makes

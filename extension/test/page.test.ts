@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom';
 import { defaultOptions, insertionsFor } from '../../engine/src/index.ts';
 import type { Options } from '../../engine/src/types.ts';
 import { blockToReconvert, textBlocks } from '../src/blocks.ts';
-import { convertElement, reconvertLabelled } from '../src/page.ts';
+import { conversionParts, convertElement, reconvertLabelled } from '../src/page.ts';
 
 /** innerHTML writes the no-break space before the unit as &nbsp; */
 const NBSP = '&nbsp;';
@@ -69,6 +69,45 @@ describe('what the watcher converts again', () => {
     });
     test('a comment: nothing', () => {
         assert.equal(blockToReconvert(doc.createComment('x')), null);
+    });
+});
+
+describe('a long page is converted in parts', () => {
+    const ids = (els: Element[]) => els.map(el => el.id);
+    test('an element with only blocks inside splits into them, down to parts of the given size', () => {
+        const b = body('<div id="main">\n<!-- c --><p id="a">3 ft wall</p>\n<p id="b">4 ft wall</p></div><p id="c">5 ft wall</p>');
+        assert.deepEqual(ids(conversionParts(b, 15)), ['a', 'b', 'c']);
+    });
+    test('an inline element without text between the blocks does not keep them together', () => {
+        // Wikipedia's article text: <link> and <meta> between the paragraphs
+        // and a <span> with only a <style> inside, before a table
+        const b = body('<p id="a">3 ft wall</p><link rel="x"><meta><span></span><span><style>.x{}</style></span>'
+            + '<span><style>.y{}</style></span><p id="b">4 ft wall</p>');
+        assert.deepEqual(ids(conversionParts(b, 15)), ['a', 'b']);
+    });
+    test('small elements stay whole', () => {
+        const b = body('<div id="main"><p id="a">3 ft wall</p><p id="b">4 ft wall</p></div>');
+        assert.deepEqual(ids(conversionParts(b, 100)), ['']); // the body itself
+    });
+    test('text or two inline elements in a row directly inside: not split, because a value can continue across them', () => {
+        const b = body('<div id="text">a 12 <p>x</p> inches</div><div id="inline"><b>12</b> <i>inches</i><p>x</p></div>');
+        assert.deepEqual(ids(conversionParts(b, 5)), ['text', 'inline']);
+    });
+    test('one inline element between blocks is a part of its own', () => {
+        // Wikipedia: the “Jump to content” link directly in <body>
+        const b = body('<a id="a" href="#">Jump to content</a>\n<p id="b">4 ft wall</p><span id="c">6 ft</span><span style="display:none">2.1</span>');
+        assert.deepEqual(ids(conversionParts(b, 5)), ['a', 'b', 'c']); // not the hidden one
+    });
+    test('converting the parts gives the same page as converting the whole', () => {
+        const html = '<div><p>a 12 <b>inches</b> board</p><ul><li>3 ft</li><li>4 cups</li></ul></div>'
+            + '<table><tr><td>151 ft</td><td>46 m</td></tr></table><p>5 ft 10 in</p>';
+        const whole = body(html);
+        convertElement(whole, defaultOptions);
+        const inParts = body(html);
+        for (const part of conversionParts(inParts, 1)) {
+            convertElement(part, defaultOptions);
+        }
+        assert.equal(inParts.innerHTML, whole.innerHTML);
     });
 });
 

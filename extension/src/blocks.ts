@@ -19,7 +19,7 @@ const inlineTags = new Set([
 /** An inline element that is not shown, such as a section number hidden by the page's style: “2.1” before
  *  “Imperial pint” in Wikipedia's table of contents. Only inline elements are checked: hidden block content
  *  (a collapsed section) is still converted, so it is ready when it opens. */
-function hiddenInline(el: Element): boolean {
+export function hiddenInline(el: Element): boolean {
     const style = el.ownerDocument.defaultView?.getComputedStyle(el);
     return style !== undefined && (style.display === 'none' || style.visibility === 'hidden');
 }
@@ -79,53 +79,73 @@ export function textBlocks(root: Element): Block[] {
     };
     // an excluded element is skipped with its content, and is a boundary: “5 ft <code>x</code> 7 ft” is two blocks
     let skippedExcluded = false;
-    // text in another language is skipped the same way; the answer is the same for all text in one element
+    // A content script reaches every page node through a wrapper, so each DOM property read is slow on long
+    // pages: what the filter finds out about a node is kept for the loop, and the answers that are the same for
+    // all text in one element (its language, its block) are kept per element.
     const otherLanguage = new Map<Element | null, boolean>();
+    const blockOfParent = new Map<Element | null, Element | null>();
+    /** Whether the node the filter accepted last is a text node or an inline element; the walker returns that node next */
+    let acceptedText = false;
+    let acceptedInline = false;
     const walker = doc.createTreeWalker(root, SHOW_ELEMENT_AND_TEXT, {
         acceptNode: node => {
-            if (node.nodeType !== TEXT_NODE && (node as Element).matches(excludedSelector)) {
-                skippedExcluded = true;
-                return FILTER_REJECT;
-            }
-            // an empty element hides nothing: <link> and <meta> are display: none themselves
-            if (node.nodeType !== TEXT_NODE && node.firstChild !== null && isInline(node as Element) && hiddenInline(node as Element)) {
-                skippedExcluded = true; // skipped with its content, and a boundary
-                return FILTER_REJECT;
-            }
             if (node.nodeType === TEXT_NODE) {
                 const parent = node.parentElement;
-                if (!otherLanguage.has(parent)) {
-                    otherLanguage.set(parent, inOtherLanguage(parent));
+                let other = otherLanguage.get(parent);
+                if (other === undefined) {
+                    other = inOtherLanguage(parent);
+                    otherLanguage.set(parent, other);
                 }
-                if (otherLanguage.get(parent)) {
+                if (other) {
                     skippedExcluded = true;
                     return FILTER_REJECT;
                 }
+                acceptedText = true;
+                return FILTER_ACCEPT;
             }
+            const el = node as Element;
+            if (el.matches(excludedSelector)) {
+                skippedExcluded = true;
+                return FILTER_REJECT;
+            }
+            const inline = isInline(el);
+            // an empty element hides nothing: <link> and <meta> are display: none themselves
+            if (inline && el.firstChild !== null && hiddenInline(el)) {
+                skippedExcluded = true; // skipped with its content, and a boundary
+                return FILTER_REJECT;
+            }
+            acceptedText = false;
+            acceptedInline = inline;
             return FILTER_ACCEPT;
         },
     });
     // a boundary before every element that is not inline (a paragraph, a <br>, a table cell, an excluded element)
-    let previousText: Text | null = null;
+    let previousBlock: Element | null | undefined;
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
         if (skippedExcluded) {
             flush();
             skippedExcluded = false;
         }
-        if (node.nodeType !== TEXT_NODE) {
-            if (!isInline(node as Element)) {
+        if (!acceptedText) {
+            if (!acceptedInline) {
                 flush();
             }
             continue;
         }
         const text = node as Text;
+        const parent = text.parentElement;
+        let block = blockOfParent.get(parent);
+        if (block === undefined) {
+            block = blockOf(text);
+            blockOfParent.set(parent, block);
+        }
         // leaving a block element also ends the block: <p>a</p>b
-        if (previousText !== null && blockOf(text) !== blockOf(previousText)) {
+        if (previousBlock !== undefined && block !== previousBlock) {
             flush();
         }
-        previousText = text;
+        previousBlock = block;
         current.pieces.push({ node: text, start: current.text.length });
-        current.text += superscript(text);
+        current.text += superscript(text, parent);
     }
     flush();
     return blocks;
@@ -177,12 +197,12 @@ export function blockToReconvert(node: Node): Element | null {
 }
 
 /** A superscript 2 or 3 as ² or ³, so “mi<sup>3</sup>” reads as “mi³”; other text as it is */
-function superscript(text: Text): string {
-    const parent = text.parentElement;
-    if (parent?.tagName.toUpperCase() === 'SUP' && (text.data === '2' || text.data === '3')) {
-        return text.data === '2' ? '²' : '³';
+function superscript(text: Text, parent: Element | null): string {
+    const data = text.data;
+    if ((data === '2' || data === '3') && parent?.tagName.toUpperCase() === 'SUP') {
+        return data === '2' ? '²' : '³';
     }
-    return text.data;
+    return data;
 }
 
 /** The element the value goes after, when the position is at the very end of a link, <sup> or <sub>:

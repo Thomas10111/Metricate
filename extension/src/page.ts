@@ -5,7 +5,7 @@
 import { insertionsFor } from '../../engine/src/index.ts';
 import { unicodeFractions } from '../../engine/src/tokenizer.ts';
 import type { Insertion, Options } from '../../engine/src/types.ts';
-import { applyToBlock, type Block, blockOf, excludedSelector, textBlocks, valueTag } from './blocks.ts';
+import { applyToBlock, type Block, blockOf, excludedSelector, hiddenInline, textBlocks, valueTag } from './blocks.ts';
 
 /** Blocks without a digit or a number word cannot hold a quantity; skipping them keeps long pages fast */
 const mayHoldQuantity = new RegExp(
@@ -76,6 +76,46 @@ function neighbourCells(block: Block): [string, string] {
     const previous = own.startsWith(text) ? short(cell.previousElementSibling) : '';
     const next = own.endsWith(text) ? short(cell.nextElementSibling) : '';
     return [previous === '' ? '' : `${previous} (`, next === '' ? '' : ` (${next})`];
+}
+
+/** Parts of root that can be converted one at a time, in document order, so a long page is converted in short
+ *  slices and stays responsive. An element whose children are blocks is split into them, until the parts have at
+ *  most maxChars of text: no value continues across a block boundary, so each part reads the same as within the
+ *  whole. One inline element between blocks (Wikipedia's “Jump to content” link in <body>) is a block of its own and
+ *  a part of its own. An element with text directly inside, or two inline elements in a row, stays whole. */
+export function conversionParts(root: Element, maxChars: number): Element[] {
+    const parts: Element[] = [];
+    const split = (el: Element) => {
+        // the children with text; comments, white space and elements without text (the <link> and <meta> between
+        // Wikipedia's paragraphs, or a <span> with only a <style> inside) neither join nor separate anything.
+        // A hidden inline element is skipped, as the reader does (it checks the elements inside a part, but not the
+        // part itself).
+        const children = [...el.childNodes]
+            .filter(child => (child.nodeType === 1 || child.nodeType === 3) && hasText(child))
+            .filter(child => child.nodeType === 3 || blockOf(child) === child || !hiddenInline(child as Element));
+        const inline = children.map(child => child.nodeType === 3 || blockOf(child) !== child);
+        const separate = children.length > 0
+            && children.every((child, i) => child.nodeType === 1 && !(inline[i] && inline[i - 1]));
+        if ((el.textContent?.length ?? 0) <= maxChars || !separate) {
+            parts.push(el);
+            return;
+        }
+        for (const child of children) {
+            split(child as Element);
+        }
+    };
+    split(root);
+    return parts;
+}
+
+/** Whether a node has text the reader would read: not only white space, and not only the content of excluded
+ *  elements directly inside it */
+function hasText(node: Node): boolean {
+    if (node.textContent?.trim() === '') {
+        return false;
+    }
+    return node.nodeType !== 1 || [...node.childNodes].some(child => child.nodeType === 3 ? child.textContent?.trim() !== ''
+        : child.nodeType === 1 && !(child as Element).matches(excludedSelector));
 }
 
 /** Convert the values with a label such as “US cups” again with other options: remove them, then convert their blocks.

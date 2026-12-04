@@ -23,8 +23,9 @@ section Testing. This file explains how to read and add tests.
 | `formatter.test.ts` | The 1 % rounding rule digit by digit, and the choice of metric unit |
 | `index.test.ts` | Inserting the values into the text |
 | `cases.test.ts` | Runs every case in `cases/` (see below) |
-| `../../extension/test/page.test.ts` | The block reader and page conversion, on HTML in jsdom |
+| `../../extension/test/page.test.ts` | The block reader, page conversion and the split of a page into parts, on HTML in jsdom |
 | `../../extension/test/watcher.test.ts` | The content script's page watcher: content added later, in jsdom |
+| `../../extension/test/slices.test.ts` | The content script on a long page: converted in slices, top first, and completely |
 
 Most behaviour is tested through the cases. The unit tests above are for
 details that a case cannot show, such as the exact number read from a text
