@@ -163,6 +163,11 @@ function metricBefore(tokens: Token[], f: number): boolean {
             }
         }
     }
+    // a recipe line that starts with the metric amount, with words about the ingredient before the bracket:
+    // 250g of butter, softened (1 cup)
+    if (separator?.kind === 'open' && startsWithMetric(tokens, end)) {
+        return true;
+    }
     // the nearest number before that, with one to three tokens between that hold a metric unit:
     // m, km/h, °C, vertical metres
     for (let n = end - 1; n >= end - 4 && n >= 0; n--) {
@@ -177,6 +182,15 @@ function metricBefore(tokens: Token[], f: number): boolean {
         return between.length > 0 && unit && plain && commaAllowed;
     }
     return false;
+}
+
+/** The text starts with a metric amount, followed only by words and commas up to `end` (at most ten tokens):
+ *  “300g of icing sugar,sifted (”, not “100 m sprint, then 2 laps of 400 yards (” */
+function startsWithMetric(tokens: Token[], end: number): boolean {
+    if (tokens[0]?.kind !== 'number' || !isMetricUnitAt(tokens, 1) || end - 1 > 10) {
+        return false;
+    }
+    return tokens.slice(1, end).every(t => isWord(t) || t.text === ',' || isHyphen(t));
 }
 
 /** Words that can stand between a value and the bracket with its metric value */

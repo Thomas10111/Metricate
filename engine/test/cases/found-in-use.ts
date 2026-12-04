@@ -9,7 +9,8 @@ const seriousEats = { source: 'seriouseats.com, chocolate chip cookies, 2026-12-
 const pint = { source: 'en.wikipedia.org/wiki/Pint, 2026-12-02' };
 const katrina = { source: 'en.wikipedia.org/wiki/Hurricane_Katrina, 2026-12-02' };
 const hoover = { source: 'en.wikipedia.org/wiki/Hoover_Dam, 2026-12-02' };
-const marathon = { source: 'en.wikipedia.org/wiki/Marathon, 2026-12-02' };
+const englishKitchen = { source: 'theenglishkitchen.co, classic British biscuits, 2026-12-03' };
+const marathon ={ source: 'en.wikipedia.org/wiki/Marathon, 2026-12-02' };
 
 /** The metric value comes first and the page gives the imperial one after it: nothing to add */
 export const metricFirst: Case[] = [
@@ -52,6 +53,14 @@ export const metricFirst: Case[] = [
     none('a distance of 42.195 kilometres (c. 26.22 mi), usually run as a road race', { ...marathon, note: '“c.” for circa' }),
     one('the course of 26 miles 385 yards', '26 miles 385 yards', 42.194988, 'km', { note: 'miles and yards as one value' }),
     one('a lap of 586 yards 2 feet', '586 yards 2 feet', 536.4480, 'm'),
+    // a recipe line that starts with the metric amount, and the cups in a bracket after the ingredient
+    none('250g of butter, softened (1 cup)', englishKitchen),
+    none('300g of icing sugar,sifted (2 1/3 cup)', { ...englishKitchen, note: 'no space after the comma' }),
+    none('170g of seedless raspberry jam (about 3/4 cup)', englishKitchen),
+    none('375g of plain flour, sifted (2 1/2 cups plus 3 TBS)', englishKitchen),
+    none('100g caster sugar (1/2 cup plus 3 1/2 TBS)', englishKitchen),
+    one('Mix 250g of butter with the sugar (1 cup)', '1 cup', 236.5882365, 'mL', { note: 'the metric amount does not start the line' }),
+    one('250g of butter, softened, and 2 cups of flour (sifted)', '2 cups', 473.176473, 'mL', { note: 'another amount after the metric one' }),
     // and where the metric value before is not the same quantity
     one('a 10 km run or a 5 mile walk', '5 mile', 8.04672, 'km', { note: 'not right before the imperial value' }),
     one('we walked 3 km and then 2 miles (along the river)', '2 miles', 3.218688, 'km'),

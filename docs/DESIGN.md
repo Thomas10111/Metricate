@@ -142,6 +142,7 @@ reject the expression, and every candidate overlapping it is rejected too.
 | ′ after a degree sign | 54°40′ | skip, arcminutes |
 | Metric value in brackets right after | 2 ft 7 in (0.79 m) | skip, already given |
 | Metric value right before, then `/`, `(`, `;`, "or", or a comma inside a bracket | 2,820 m or 9,250 ft; 160 km/h (100 mph); between 7,000 and 8,600 m (23,000 and 28,200 ft) | skip, already given |
+| A line that starts with a metric amount, then only words and commas before the bracket | 250g of butter, softened (1 cup) | skip, already given |
 | Metric value anywhere in the bracket right after | 350 miles (304 nmi; 563 km) | skip, already given |
 | A distance after a slash and a unit | 26 kW⋅h/100 mi | skip, the "per" part of a unit |
 | A number glued to a number and ⁄ | 181⁄2 ft (18½ without its elements) | skip, part of a fraction |
