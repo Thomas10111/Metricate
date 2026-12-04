@@ -105,4 +105,27 @@ export const basics: Case[] = [
 
     // not a unit
     none('No numbers here.'),
+
+    // found in the code review of 2026-12-04
+    none('a 2-in-1 laptop', { note: 'a product type, not inches' }),
+    one('twenty five feet tall', 'twenty five feet', 7.62, 'm', { note: 'number words without a hyphen' }),
+    one('five hundred and fifty feet', 'five hundred and fifty feet', 167.64, 'm'),
+    one('two hundred twenty-five feet', 'two hundred twenty-five feet', 68.58, 'm'),
+    one('room for twenty five-foot boats', 'five-foot', 1.524, 'm', { note: 'a count before a hyphenated value, as in 2 10-inch pizzas' }),
+    one('between 5 and 3 ft', '3 ft', [1.524, 0.9144], 'm', { note: 'a range from high to low' }),
+    none('apply 200 pounds per acre', { note: 'a rate, not a pressure; Metricate does not convert mass per area' }),
+    none('spread 8 oz per square yard', { note: 'a fabric or spreading weight, not a pressure' }),
+    one('the temperature drops 5 °F overnight', '5 °F', 2.7778, '°C', { note: 'a verb makes it a difference' }),
+    one('it was 20 °F below zero', 'below zero', -28.8889, '°C', { note: 'the value goes after “zero”' }),
+    one('minus 5 ft 10 in', '5 ft 10 in', -1.778, 'm', { note: 'both parts are negative' }),
+    none('a box of 3 x 4 x 5 x 6 ft', { note: 'four sides: better nothing than three of them' }),
+    one('between 2010 and 5 miles', '5 miles', 8.04672, 'km', { note: 'a year is not the start of a range' }),
+    {
+        text: 'the high rose about 10 °F to 80 °F',
+        expect: [{ after: '10 °F', values: [5.5556], unit: '°C' }, { after: '80 °F', values: [26.6667], unit: '°C' }],
+        limitation: 'a change, then the temperature reached; read as one range, the change is shown as −12 °C',
+    },
+    one('a pack of 6 x 12 oz cans', '12 oz', 340.19, 'g', {
+        limitation: 'a count, not a size: “6 x 12 oz” is shown as 170 × 340 g; sizes other than lengths need a unit on every side',
+    }),
 ];

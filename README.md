@@ -17,9 +17,10 @@ you open, including content that loads later as you scroll.
 - **The original stays.** The metric value goes in brackets after the
   measurement: "6 ft (1.83 m)", "350 °F (177 °C)", "a 450 sq ft (42 m²)
   living room". Nothing on the page is replaced.
-- **What it converts:** inches, feet, yards, miles, square feet, acres,
-  cubic feet, ounces, pounds, stone, cups, pints, quarts, gallons, fluid
-  ounces, °F, mph, mpg and horsepower. Teaspoons and tablespoons stay as
+- **What it converts:** inches, feet, yards, miles, acres, ounces, pounds,
+  stone, cups, pints, quarts, gallons, fluid ounces, °F, mph, mpg, psi and
+  horsepower, and their combinations such as square feet, cubic yards, feet
+  per second or pounds per square foot. Teaspoons and tablespoons stay as
   they are.
 - **What it leaves alone:** values the page already gives in metric, words
   that only look like units ("born in 1948", "a Boeing 747", prices in
@@ -36,6 +37,37 @@ you open, including content that loads later as you scroll.
 - **Privacy.** Metricate has no settings, no account and no network
   access. It reads the text of the page in your browser and changes it
   there; nothing is stored or sent anywhere.
+
+### Known restrictions
+
+Metricate decides from the words around a value, not from the meaning of
+the sentence or the layout of the page. That is enough for most text, but
+not for these:
+
+- **Idioms and body parts:** "killed two birds with one stone" gets 6.4 kg,
+  and "put two feet on the summit" gets 61 cm.
+- **Product knowledge:** perfume is sold by the fluid ounce, so "EDP 1.7 oz"
+  is 50 mL, but Metricate shows 48 g.
+- **Labels in a separate element:** a weather page that shows "Pressure"
+  above "30.23 in" gets 76.78 cm; the same text in one line, "Pressure
+  30.23 in", is left alone.
+- **Unusual size formats:** IKEA's corner units, "53 1/2/53 1/2x11x93 1/4"",
+  get no metric value at all.
+- **Two brackets in a row:** in "1.043 pounds (473.1 g) (16.69 oz)",
+  Metricate adds grams to the ounces again, although the page already gives
+  them.
+- **Rates per area** are not converted yet: "200 pounds per acre" (about
+  224 kg/ha) or a fabric weight of "8 oz per square yard" (about 271 g/m²)
+  get no metric value. Pressure per square inch or foot is converted ("30 psi
+  (207 kPa)").
+- **Counts written with "x":** "a pack of 6 x 12 oz cans" is read as a size
+  and gets "(170 × 340 g)"; "3 x 20 lb" (three weights) the same way.
+- **A change and a temperature in one phrase:** "the high rose about 10 °F to
+  80 °F" gets "(−12 to 27 °C)"; the first part is a change of 5.6 °C.
+- **Teen numbers in words:** a paragraph whose only number is a word such as
+  "fifteen" or "thousand" ("a fifteen feet drop") is skipped.
+- **Pages in another language** are skipped, and pages that don't declare a
+  language are treated as English.
 
 Something converted wrongly, or a measurement missed? Please
 [open an issue](https://github.com/Thomas10111/Metricate/issues) with
@@ -73,7 +105,8 @@ metric units. No regular expression tries to match whole expressions.
    `engine/src/formatter.ts`): convert to SI, pick a suitable metric unit
    (mm, cm, m or km, and so on) and round so the error stays under 1 %,
    keeping at least the precision of the original. Temperatures are rounded
-   to whole degrees. Where US and UK units differ, see
+   to whole degrees; a temperature difference ("warmer by 5 °F") follows the
+   1 % rule. Where US and UK units differ, see
    [US or UK units](#us-or-uk-units).
 7. **Insertion**: the value goes in brackets right after the expression,
    "6 ft (1.83 m)", but never inside a link or a superscript. A watcher
@@ -156,7 +189,8 @@ a visibly wrong value. Metricate decides in this order:
   Text goes in, quantities and metric text come out.
 - `extension/`: the Firefox add-on. It reads the page, calls the engine and
   inserts the values.
-- `docs/`: design notes.
+- `docs/`: design notes, the text for the addons.mozilla.org listing, and
+  the screenshots with their demo pages.
 
 ## Development
 
@@ -164,7 +198,7 @@ Requires Node 23.6 or newer, which runs TypeScript directly.
 
 ```
 npm install
-npm test            # engine tests
+npm test            # engine and add-on tests
 npm run typecheck   # TypeScript type check
 npm run build       # bundle the content script into extension/dist/
 npm run lint        # build, then check the add-on with Mozilla's linter
@@ -201,7 +235,8 @@ For a temporary install, open `about:debugging` in Firefox, choose
 Release Firefox keeps only add-ons signed by Mozilla. Metricate is signed as
 an unlisted add-on with its own ID, `metricate@thomas10111`:
 
-1. Raise `version` in `extension/manifest.json`.
+1. Raise `version` in `extension/manifest.json` and `package.json`.
+   Mozilla signs each version only once.
 2. Set `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` (from
    https://addons.mozilla.org/developers/addon/api/key/) in the shell, then
    run `npm run sign`. The signed `.xpi` lands in `web-ext-artifacts/`.

@@ -30,6 +30,13 @@ export const differenceFillers = new Set(['up', 'to', 'about', 'around', 'approx
 
 /** Words before a temperature that make it a difference: a rise of 5 °F */
 export const differenceBefore = new Set(['by', 'of']);
+/** Verbs right before a temperature that make it a difference: drops 5 °F, fell 20 °F (not after “to”: rose to 350 °F) */
+export const differenceVerbs = new Set([
+    'drop', 'drops', 'dropped', 'dropping', 'fall', 'falls', 'fell', 'falling', 'rise', 'rises', 'rose', 'rising',
+    'climb', 'climbs', 'climbed', 'climbing', 'jump', 'jumps', 'jumped', 'plunge', 'plunges', 'plunged', 'plummeted',
+    'soar', 'soars', 'soared', 'warms', 'warmed', 'cools', 'cooled', 'increase', 'increases', 'increased',
+    'decrease', 'decreases', 'decreased', 'dip', 'dips', 'dipped', 'spike', 'spikes', 'spiked',
+]);
 /** Nouns before “of” that make a temperature after it a difference: a rise of 5 °F */
 export const differenceNouns = new Set(['rise', 'drop', 'increase', 'decrease', 'change', 'swing', 'difference', 'gain', 'fall', 'jump']);
 /** Words after a temperature that make it a difference: in 25 °F increments, 5 °F warmer */

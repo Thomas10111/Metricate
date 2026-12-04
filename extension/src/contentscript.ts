@@ -4,7 +4,7 @@
 // in the engine; reading and writing the page is in blocks.ts and page.ts.
 
 import { defaultOptions } from '../../engine/src/index.ts';
-import { blockOf, valueTag } from './blocks.ts';
+import { blockOf, blockToReconvert, valueTag } from './blocks.ts';
 import { convertElement, reconvertLabelled } from './page.ts';
 
 /** Gallons, pints and mpg are imperial on .uk sites and US elsewhere; cups are US everywhere, because British
@@ -22,7 +22,7 @@ const observer = new MutationObserver(mutations => {
             if (block !== null) pending.add(block);
         } else {
             for (const node of m.addedNodes) {
-                const block = node.nodeType === Node.ELEMENT_NODE ? node as Element : blockOf(node);
+                const block = blockToReconvert(node);
                 if (block !== null) pending.add(block);
             }
         }

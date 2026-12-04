@@ -24,6 +24,7 @@ section Testing. This file explains how to read and add tests.
 | `index.test.ts` | Inserting the values into the text |
 | `cases.test.ts` | Runs every case in `cases/` (see below) |
 | `../../extension/test/page.test.ts` | The block reader and page conversion, on HTML in jsdom |
+| `../../extension/test/watcher.test.ts` | The content script's page watcher: content added later, in jsdom |
 
 Most behaviour is tested through the cases. The unit tests above are for
 details that a case cannot show, such as the exact number read from a text
@@ -55,7 +56,7 @@ one('S = 1×2×3 in', '1×2×3 in', [2.54, 5.08, 7.62], 'cm'),
 none('born in 1948 in Ohio', { note: '“in” is a preposition here' }),
 
 // with options
-one('2 cups of milk', '2 cups', 568.26, 'mL', { options: { imperial: true } }),
+one('2 cups of milk', '2 cups', 568.26, 'mL', { options: { imperialCups: true } }),
 
 // a known limitation: reported as todo, not as a failure
 none('according to 6sqft', { note: 'the name of a website', limitation: 'a website name that is also a unit; too rare for a rule' }),
@@ -79,7 +80,8 @@ than once and the value goes after the second one.
 2. **Exact expected values**: an expected value must match the exact
    conversion within 0.01 %. Write `1.8288` for 6 ft, not `1.83`: a value
    that is already rounded would let a wrong result pass, or a right one
-   fail.
+   fail. Cases with a `limitation` are left out of this check, because
+   Metricate cannot make their conversion yet.
 3. **Converting twice changes nothing**: the converted text, converted
    again, stays the same. The page watcher may see a block twice, so the
    values Metricate added must be recognized as metric values already

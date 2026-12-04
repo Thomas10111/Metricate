@@ -21,7 +21,7 @@ Metricate reads the page the way you do and writes the metric value in brackets 
 <li>Weight: ounces, pounds, stone</li>
 <li>Cooking: cups, pints, quarts, gallons, fluid ounces</li>
 <li>Temperature: °F to °C</li>
-<li>Speed, fuel economy and power: mph, mpg, horsepower</li>
+<li>Speed, fuel economy, pressure and power: mph, mpg, psi, horsepower</li>
 </ul>
 
 It understands how people really write measurements: ranges ("14 to 16 miles"), sizes ("10 x 12 ft"), feet and inches ("5 ft 10 in"), fractions ("1½ cups"), numbers in words, and values split across links and formatting. It leaves alone what is not a measurement: "born in 1948", "a Boeing 747", prices in pounds, code, input fields, and values the page already gives in metric. Pages in other languages stay as they are.
@@ -72,6 +72,7 @@ minified). To rebuild it from the uploaded source:
 3. `npm run build`
 
 The result is `extension/dist/contentscript.js`, identical to the file in the
-package. The add-on asks for no permissions; it runs on all pages because
-measurements can appear on any page. It makes no network requests and
-stores nothing.
+package. The add-on asks for no API permissions. Its content script runs
+on all pages, which Firefox shows at install as access to all websites,
+because measurements can appear on any page. It makes no network requests
+and stores nothing.

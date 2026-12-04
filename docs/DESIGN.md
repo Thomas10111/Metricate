@@ -1,7 +1,7 @@
 # Metricate design
 
 Metricate adds metric values next to US customary and imperial units on web
-pages: "a 14- to 16-mile hike" becomes "a 14- to 16-mile (22.5 to 25.8 km)
+pages: "a 14- to 16-mile hike" becomes "a 14- to 16-mile (22.5 to 26 km)
 hike". It is a Firefox add-on built around an engine that has no browser code.
 
 The design treats conversion as translation. Page text is parsed into an
@@ -32,8 +32,9 @@ number or a unit:
 page text nodes
   → block reader       joins the text nodes of a block, keeps an offset map
   → tokenizer          numbers, units, keywords, words, signs, with positions
-  → parser             quantity expressions, longest match first
+  → parser             every quantity expression the tokens can form
   → context rules      skip prices, names, arcminutes, values already given
+  → selection          the longest expressions that do not overlap
   → converter          imperial quantity → metric quantity (no text involved)
   → formatter          metric unit, rounding, text
   → inserter           all values at once, into the right text node
@@ -61,7 +62,9 @@ Quantity {
   powers. The converter converts each base unit once and multiplies, and the
   resulting dimension picks the metric unit: volume gives L or m³, pressure
   kPa, speed km/h. Cubic miles, square yards or pounds per square inch need
-  no entries of their own.
+  no entries of their own. Mass per area is a pressure only per square inch
+  or foot; "200 pounds per acre" or "8 oz per square yard" (a rate, a fabric
+  weight) is not converted.
 - **Precision travels with the number.** The significant figures as written
   are kept with each value, so the formatter can show more digits when the
   source has them ("1,000.5 ft"). They never reduce the precision below the
@@ -84,15 +87,18 @@ Number tokens settle their syntax once:
 - Sign: a minus only at the start or after a space, never glued to a digit or
   a letter ("3-5", "F-16").
 - Fractions: ½, "1/2", "1 1/2", "½-1".
-- Number words: two, half, a quarter, three quarters, million.
+- Number words: two, half, a quarter, three quarters, million, and sequences
+  that add up: "twenty five", "two hundred and fifty". A count before a
+  hyphenated value stays a count: "twenty five-foot boats".
 
 The keyword list is short: to, and, between, from, per, by, up to, square,
 cubic, x.
 
 ## Parser
 
-Rules are sequences of token kinds. Where several rules fit, the longest
-wins, so "20 feet to 35 feet" is one range and not two values.
+Rules are sequences of token kinds. The parser returns every expression
+that fits, overlapping ones included; after the context rules, the selection
+keeps the longest, so "20 feet to 35 feet" is one range and not two values.
 
 | Expression | Rule | Example |
 | --- | --- | --- |
@@ -123,11 +129,12 @@ longest candidates, so a rejected candidate leaves room for a shorter one.
 Three rules settle the parser's doubts and run only on candidates with that
 doubt; a candidate with a doubt no rule settled is dropped. The words the
 rules use are lists in `engine/src/context-words.ts`, so most new cases need
-a word, not code. There are eight rules: name before the number, currency
+a word, not code. There are twelve rules: name before the number, currency
 before the number, arcminutes, metric value already given, temperature
-difference, quote as feet or inches, evidence for a possible unit, and word
-joined to the unit. `engine/test/context.test.ts` tests each in both
-directions.
+difference, quote as feet or inches, evidence for a possible unit, word
+joined to the unit, unit multiplied by another, sign written as a word, end
+of a larger size, and free throws. `engine/test/context.test.ts` tests each
+in both directions, and a test fails when a rule has no rows there.
 
 A reason to reject a whole expression must also reject its shorter parts:
 "2 ft 7 in (0.79 m)" must not leave "2 ft" to be converted, "65 mph to
@@ -155,6 +162,8 @@ reject the expression, and every candidate overlapping it is rejected too.
 | " after a number of 1000 or more | NY 10118" | skip |
 | Unit joined to a word that changes it | in-flight, lb-ft, foot-pounds | skip |
 | "up to", "by", "increments", "warmer" before °F | up to 15°F | temperature difference |
+| A verb such as "drops", "fell", "rose" right before a single °F value | drops 5 °F; but: dropped to 20 °F, dropped around 20 °F | temperature difference |
+| "below zero" or "above zero" after °F | 20 °F below zero (−29 °C) | signed value, placed after "zero" |
 
 **Ambiguous unit words need evidence.** "in" is far more often a
 preposition than inches, so it counts as inches only with evidence for it:
@@ -163,7 +172,8 @@ in"), glued with a hyphen ("10-in"), a dimension word after it ("3 in
 wide"), "a" before the number and a noun after "in" ("a 55 in TV"), or a
 decimal or fraction ("12.3 in"). Evidence against overrides it: an article,
 pronoun or determiner after "in" ("in the", "in my"), a number that looks
-like a year (whole, 1000 to 2100), a number after "in" ("1 in 10"), or
+like a year (whole, 1000 to 2100), a number after "in" ("1 in 10", "a 2-in-1
+laptop"), or
 "pressure" or "barometer" before it ("Pressure 30.23 in", inches of mercury).
 "born in 1948 in the year of the dragon" is therefore not converted. The
 same applies to ' ’ and " as feet and inches, and to number words such as
@@ -175,6 +185,15 @@ ft, lbs and mph need no evidence.
 name of a website, a stress in psi written out in a headline ("18,000-Pound
 Stress to the Square Inch"), and model numbers such as "Boeing 777-300 ft",
 which look like "Route 66-5 miles". Each is too rare to justify a rule.
+
+**To do later** (todo cases, and "Known restrictions" in the README): rates
+per area ("200 pounds per acre" as kg/ha, "8 oz per square yard" as g/m²);
+counts written with x ("6 x 12 oz cans" is read as a size; sizes other than
+lengths should need a unit on every side); a change and a temperature in one
+range ("rose about 10 °F to 80 °F"); and the page's quick check, which skips
+blocks whose only number is a teen word or "thousand" ("fifteen feet"): its
+word list should come from the tokenizer's tables, like the fraction
+characters do.
 
 **Beyond the tokens.** Some mistakes need the meaning of the sentence, not
 the tokens around a value: idioms ("killed both birds with one stone" is not
@@ -306,7 +325,9 @@ as opening quotation marks, for English pages that quote German.
   converter's rounded real-page values were replaced by exact ones, each
   only after it agreed with the old value within 3.5 %, so they still check
   the conversion factors independently. Allowing the formatter 3 % instead
-  of 1 % makes 99 cases fail. `numbers.test.ts` holds the number syntax for
+  of 1 % makes about 100 cases fail (103 on 2026-12-04). Todo cases are
+  left out of the exact value check: their expected value is one Metricate
+  cannot produce yet. `numbers.test.ts` holds the number syntax for
   the tokenizer.
 - **Formatter tests** check the rounding rule digit for digit, with the
   examples from the table under Formatter.
@@ -316,8 +337,12 @@ as opening quotation marks, for English pages that quote German.
 - **Real-page cases:** sentences from real pages (Wikipedia, USGS, recipe
   sites, car reviews, weather forecasts, gov.uk) with the expected result.
   Every bug found on a real page becomes a test.
-- **Saved pages:** a set of saved pages run through the content script logic
-  in jsdom; differences between two versions are reviewed before a release.
+- **Add-on tests** (`extension/test/`): the block reader, page conversion
+  and the page watcher on small HTML pages in jsdom.
+- **Live pages:** popular and random pages are loaded in headless Firefox
+  with and without the add-on, and the inserted values are reviewed by hand.
+  The scripts for this are not part of the repository; every mistake found
+  becomes a case in `found-in-use.ts`.
 
 ## Build order
 
@@ -326,40 +351,41 @@ as opening quotation marks, for English pages that quote German.
 3. **Converter** with unit algebra; **formatter** with rounding by
    significant figures. First end to end results: "7 ft (2.13 m)".
 4. **Context rules.**
-5. **Add-on:** block reader with offset map, MutationObserver, options page
-   (imperial or US values, rounding), keyboard shortcut. First signed
-   release.
+5. **Add-on:** block reader with offset map, MutationObserver, the US/UK
+   badge. First signed release. The options page and keyboard shortcut that
+   were planned here were dropped: the add-on has no settings, and the badge
+   is its only control.
 6. **Compound units, number words, temperature differences.**
 
 ## Cases the design must handle
 
-Collected from real pages while working on the earlier converter. Each is a
-test to write.
+Collected from real pages while working on the earlier converter. Each is
+now a test; the values are as Metricate shows them, rounded by the 1 % rule.
 
-| Text | Expected |
+| Text | Shown |
 | --- | --- |
-| The 14- to 16-mile hike | (22.53 to 25.75 km) after "mile" |
-| between 100 and 200 ft | (30.48 to 60.96 m) |
+| The 14- to 16-mile hike | (22.5 to 26 km) after "mile" |
+| between 100 and 200 ft | (30.5 to 61 m) |
 | 1 and 2 ft | only 2 ft converted |
-| 2,990 - 14,000 LBS | (1,356 to 6,350 kg) |
+| 2,990 - 14,000 LBS | (1,360 to 6,400 kg) |
 | 3-5 lbs; ½-1 cup | ranges, no minus signs |
 | 2 10-inch pizzas | (25.4 cm), not 210 inches |
-| about 332,500,000 cubic miles | (1.39 billion km³) |
-| a total volume of about 4 mi<sup>3</sup> | (16.67 km³) |
+| about 332,500,000 cubic miles | (1,386,000,000 km³) |
+| a total volume of about 4 mi<sup>3</sup> | (16.7 km³) |
 | 30 miles per hour; 45-mile-per-hour | (48 km/h); (72 km/h) |
-| 42 pounds per square foot | (2.01 kPa) |
+| 42 pounds per square foot | (2 kPa) |
 | 1,200 feet per minute | (366 m/min) |
-| 44/44/43 mpg | (5.35/5.35/5.47 L/100 km) |
-| range from 20 feet to 35 feet | one range (6.1 to 10.67 m) |
+| 44/44/43 mpg | (5.3/5.3/5.5 L/100 km) |
+| range from 20 feet to 35 feet | one range (6.1 to 10.7 m) |
 | warm water (105°F-115°F) | one range (41 to 46 °C) |
-| by up to 15°F | (8 °C), a difference |
+| by up to 15°F | (8.3 °C), a difference |
 | Elev. 7 ft | (2.13 m), the full stop is not a decimal point |
-| Up to 7 3,5” harddrives | (8.89 cm), decimal comma |
-| Passenger Volume, F/R: 53/46 ft³ | (1,501/1,303 L), a list, not a fraction |
-| a -5 lb change | (-2.27 kg) |
-| 14-16" wide | (35.56 to 40.64 cm) |
-| widened by two feet | (0.61 m) |
-| about 332.5 million cubic miles | (1.39 billion km³) |
+| Up to 7 3,5” harddrives | (8.9 cm), decimal comma |
+| Passenger Volume, F/R: 53/46 ft³ | (1,500/1,300 L), a list, not a fraction |
+| a -5 lb change | (−2.27 kg) |
+| 14-16" wide | (35.6 to 41 cm) |
+| widened by two feet | (61 cm) |
+| about 332.5 million cubic miles | (1,386,000,000 km³) |
 | the F-16 ft; $3,750 Foot; 54°40′; 6sqft | not converted |
 | 2 ft 7 in (0.79 m); 860 miles (about 1,385 kilometers) | not converted, already metric |
 | ‘north of 15’ votes; 1931 "gold medal"; NY 10118" | not converted, quotation marks |
@@ -367,8 +393,10 @@ test to write.
 
 ## Open questions
 
-- Where does a value go in "(105°F-115°F)": inside the brackets or after them?
-- Is "1/2- to 1/4-inch" a range from larger to smaller, (12.7 to 6.35 mm)?
-- Pressure in kPa or bar?
-- Mark inserted values with brackets, a different colour, or both, and make
-  the original replaceable instead of annotated as an option?
+- Where does a value go in "(105°F-115°F)": inside the brackets, as now, or
+  after them?
+
+Settled since: "1/2- to 1/4-inch" is a range from larger to smaller (1.27 to
+0.64 cm); pressure is shown in kPa or MPa; inserted values are in brackets
+next to the original, which is never replaced, and there is no option for
+it.

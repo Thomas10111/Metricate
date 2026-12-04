@@ -110,8 +110,10 @@ function rangeRule(tokens: Token[], i: number): Quantity | null {
     const lower = tokens[i]!.number!.value;
     const upper = tokens[j]!.number!.value;
     // a range goes up, or down to 0 (70–0 mph); it may go down only when it is clearly a range:
-    // a unit on both ends or a suspended hyphen (1/2- to 1/4-inch). Not: Route 66-5 miles, from 2007 to 3 miles
-    if (!(lower < upper || upper === 0 || lowerTail !== null || suspended)) {
+    // a unit on both ends, a suspended hyphen (1/2- to 1/4-inch), or “between” (between 5 and 3 ft).
+    // Not: Route 66-5 miles, from 2007 to 3 miles, between 2010 and 5 miles
+    const year = Number.isInteger(lower) && lower >= 1000 && lower <= 2100;
+    if (!(lower < upper || upper === 0 || lowerTail !== null || suspended || (between && !year))) {
         return null;
     }
     const doubts = [...(lowerTail?.doubts ?? []), ...upperTail.doubts];
@@ -137,7 +139,17 @@ function listRule(tokens: Token[], i: number): Quantity | null {
 }
 
 /** 3 x 4 ft, 1×2×3 in, 4 by 8 feet, 24"x18", 12"W x 8"D x 4"H */
+/** The number at i follows an x or × that follows a side: 4 in “3 x 4 ft”, 5 in “3" x 5"” */
+export function afterSizeSeparator(tokens: Token[], i: number): boolean {
+    const x = tokens[i - 1];
+    const side = tokens[i - 2];
+    return (isKeyword(x, 'x') || x?.kind === 'times') && (isNumber(side) || side?.kind === 'unit' || side?.kind === 'quote');
+}
+
 function sizeRule(tokens: Token[], i: number): Quantity | null {
+    if (afterSizeSeparator(tokens, i)) {
+        return null; // only from the first side: 3 x 4 x 5 x 6 ft must not leave 4 x 5 x 6 ft
+    }
     const sides = [i];
     const units: (UnitRead | null)[] = [];
     let k = i + 1;
@@ -436,7 +448,9 @@ export function dimensionOf(terms: UnitTerm[]): Dimension | null {
     if (is(3, 0, 0, 0, 0) || is(0, 0, 0, 1, 0)) return 'volume';
     if (is(0, 1, 0, 0, 0)) return 'mass';
     if (is(1, 0, -1, 0, 0)) return 'speed';
-    if (is(-2, 1, 0, 0, 0) || is(0, 1, 0, 0, -1)) return 'pressure';
+    // pounds per square inch or foot are a pressure; per acre or square yard they are a rate or a fabric weight,
+    // which Metricate does not convert: 200 pounds per acre, 8 oz per square yard
+    if (is(-2, 1, 0, 0, 0) && terms.every(t => t.power !== -2 || t.unit === 'inch' || t.unit === 'foot')) return 'pressure';
     if (is(1, 0, 0, -1, 0)) return 'fuelEconomy'; // miles per gallon
     return null;
 }

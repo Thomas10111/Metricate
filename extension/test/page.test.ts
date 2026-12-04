@@ -5,7 +5,7 @@ import { describe, test } from 'node:test';
 import { JSDOM } from 'jsdom';
 import { defaultOptions, insertionsFor } from '../../engine/src/index.ts';
 import type { Options } from '../../engine/src/types.ts';
-import { textBlocks } from '../src/blocks.ts';
+import { blockToReconvert, textBlocks } from '../src/blocks.ts';
 import { convertElement, reconvertLabelled } from '../src/page.ts';
 
 /** innerHTML writes the no-break space before the unit as &nbsp; */
@@ -48,6 +48,30 @@ describe('block reader', () => {
     });
 });
 
+describe('what the watcher converts again', () => {
+    const doc = body('<div id="feed"><p id="p">a <b>12</b> inches</p></div>').ownerDocument;
+    test('an inline element or text added in a paragraph: the paragraph', () => {
+        const span = doc.createElement('span');
+        doc.querySelector('#p b')!.append(span);
+        assert.equal(blockToReconvert(span), doc.getElementById('p'));
+        assert.equal(blockToReconvert(doc.querySelector('#p b')!.firstChild!), doc.getElementById('p'));
+    });
+    test('a card with blocks inside, added to a feed: only the card', () => {
+        const card = doc.createElement('a');
+        card.innerHTML = '<div>a 6 ft wall</div>';
+        doc.getElementById('feed')!.append(card);
+        assert.equal(blockToReconvert(card), card);
+    });
+    test('an inline element added to <body>: only the element, never the whole page', () => {
+        const tip = doc.createElement('span');
+        doc.body.append(tip);
+        assert.equal(blockToReconvert(tip), tip);
+    });
+    test('a comment: nothing', () => {
+        assert.equal(blockToReconvert(doc.createComment('x')), null);
+    });
+});
+
 describe('page language', () => {
     /** Convert a whole page whose <html> has the given lang attribute */
     function convertedPage(lang: string | null, html: string): string {
@@ -74,6 +98,12 @@ describe('page language', () => {
 describe('page conversion', () => {
     test('a plain paragraph', () => {
         assert.equal(converted('<p>a 6 ft wall</p>'), `<p>a 6 ft (1.83${NBSP}m) wall</p>`);
+    });
+    test('every number word the engine reads passes the quick check', { todo: 'thirteen to nineteen, thousand: build the list from the tokenizer' }, () => {
+        assert.equal(converted('<p>a fifteen feet drop</p>'), `<p>a fifteen feet (4.6${NBSP}m) drop</p>`);
+    });
+    test('every fraction character the engine reads passes the quick check', () => {
+        assert.equal(converted('<p>a ⅕ mile walk</p>'), `<p>a ⅕ mile (320${NBSP}m) walk</p>`);
     });
     test('number and unit in different elements; the value goes after a link, not into its text', () => {
         assert.equal(converted('<p>a <b>12</b> <a href="#">inches</a> board</p>'), `<p>a <b>12</b> <a href="#">inches</a> (30.5${NBSP}cm) board</p>`);

@@ -9,9 +9,10 @@
 // whose doubts are not all settled is dropped: when in doubt, convert nothing.
 
 import {
-    approximateWords, differenceAfter, differenceBefore, differenceFillers, differenceNouns, dimensionWords,
+    approximateWords, differenceAfter, differenceBefore, differenceFillers, differenceNouns, differenceVerbs, dimensionWords,
     elisionWords, functionWords, harmfulJoinedWords, metricWords,
 } from './context-words.ts';
+import { afterSizeSeparator } from './parser.ts';
 import type { Doubt, Quantity, Token } from './types.ts';
 
 /** A rejection that applies to the whole expression: every candidate overlapping this one is rejected too.
@@ -87,6 +88,10 @@ const metricAlreadyGiven: Rule = {
         let k = q.tokens.last + 1;
         for (let rest = 0; rest < 6 && continuesExpression(tokens[k]); rest++) {
             k++;
+        }
+        // a temperature below or above zero, whose value goes after “zero”: 20 °F below zero (−29 °C)
+        if (belowOrAboveZero(tokens, k - 1)) {
+            k += 2;
         }
         // a word between, as Wikipedia's convert template writes it: 50 ft square (15 m), 7 feet high (2.1 m)
         if (wordsBeforeBracket.has(lower(tokens[k])) && tokens[k + 1]?.kind === 'open') {
@@ -265,17 +270,28 @@ const temperatureDifference: Rule = {
         if (q.dimension !== 'temperature') {
             return q;
         }
-        // 20°F below zero is −20°F: an absolute temperature with a sign, not a difference
-        const [word, zero] = [lower(tokens[q.tokens.last + 1]), lower(tokens[q.tokens.last + 2])];
-        if ((word === 'below' || word === 'above') && zero === 'zero') {
-            const sign = word === 'below' ? -1 : 1;
-            return { ...q, values: q.values.map(v => ({ ...v, number: { ...v.number, value: sign * Math.abs(v.number.value) } })) };
+        // 20°F below zero is −20°F: an absolute temperature with a sign, not a difference.
+        // The value goes after “zero”, so the bracket does not read as a second minus: 20 °F below zero (−29 °C)
+        if (belowOrAboveZero(tokens, q.tokens.last)) {
+            const sign = lower(tokens[q.tokens.last + 1]) === 'below' ? -1 : 1;
+            const zero = tokens[q.tokens.last + 2]!;
+            return {
+                ...q,
+                values: q.values.map(v => ({ ...v, number: { ...v.number, value: sign * Math.abs(v.number.value) } })),
+                tokens: { ...q.tokens, last: q.tokens.last + 2 },
+                span: { ...q.span, end: zero.span.end },
+            };
         }
-        let k = firstValueIndex(q, tokens) - 1;
+        const f = firstValueIndex(q, tokens);
+        let k = f - 1;
         while (differenceFillers.has(lower(tokens[k]))) {
             k--;
         }
-        const before = differenceBefore.has(lower(tokens[k])) && (lower(tokens[k]) === 'by' || differenceNouns.has(lower(tokens[k - 1])));
+        // a rise of 5 °F, warmer by 5 °F; and a verb right before a single value: drops 5 °F.
+        // Not after a word between (dropped to 20 °F, dropped around 20 °F: the value reached), nor a range
+        // (rose about 10 °F to 80 °F: its end is a temperature)
+        const before = (differenceBefore.has(lower(tokens[k])) && (lower(tokens[k]) === 'by' || differenceNouns.has(lower(tokens[k - 1]))))
+            || (differenceVerbs.has(lower(tokens[f - 1])) && q.shape === 'value');
         const after = differenceAfter.has(lower(tokens[q.tokens.last + 1]));
         return before || after ? { ...q, dimension: 'temperatureDifference' } : q;
     },
@@ -366,6 +382,12 @@ function opensQuotation(tokens: Token[], j: number): boolean {
     return (s.text === "'" || s.text === '"') && (previous === undefined || s.spaceBefore || previous.kind === 'open' || previous.kind === 'punctuation');
 }
 
+/** “below zero” or “above zero” right after the token at k */
+function belowOrAboveZero(tokens: Token[], k: number): boolean {
+    const word = lower(tokens[k + 1]);
+    return (word === 'below' || word === 'above') && lower(tokens[k + 2]) === 'zero';
+}
+
 /** Words before a barometer reading in inches of mercury */
 const pressureWords = new Set(['pressure', 'barometer', 'barometric']);
 
@@ -405,8 +427,8 @@ const possibleUnitEvidence: Rule = {
         if (unitToken.unit === 'inch' && tokens.slice(Math.max(0, u - 4), u).some(t => pressureWords.has(lower(t)))) {
             return null; // Pressure 30.23 in: inches of mercury, not a length
         }
-        if (next?.kind === 'number') {
-            return null; // 1 in 10
+        if (next?.kind === 'number' || (unitToken.unit === 'inch' && isHyphen(next) && glued(next) && tokens[u + 2]?.kind === 'number' && glued(tokens[u + 2]))) {
+            return null; // 1 in 10; a 2-in-1 laptop
         }
         if (isWord(next) && glued(next) === false && functionWords.has(lower(next)) && !(unitToken.unit === 'fahrenheit' && ovenBefore(tokens, firstValueIndex(q, tokens)))) {
             return null; // in the, in my; but bake at 350F for 10 minutes
@@ -429,6 +451,7 @@ const possibleUnitEvidence: Rule = {
             || next.kind === 'times' || (next.kind === 'keyword' && next.keyword === 'x') || (isHyphen(next) && glued(next))
             || dimensionWords.has(lower(next))
             || (unitToken.unit === 'fahrenheit' && ovenBefore(tokens, firstValueIndex(q, tokens))) // bake at 350F for
+            || (unitToken.unit === 'fahrenheit' && belowOrAboveZero(tokens, u)) // 30 F below zero
             || (unitToken.unit === 'inch' && /^an?$/i.test(article?.text ?? '') && next.kind === 'word'); // a 55 in TV, but not a 10 stone wall
         return evidence ? settle(q, 'possibleUnit') : null;
     },
@@ -476,18 +499,20 @@ const signWord: Rule = {
         if ((word !== 'minus' && word !== 'negative') || tokens[k - 2]?.kind === 'number') {
             return q;
         }
+        // minus 5 ft 10 in is −(5 ft 10 in): both parts of the pair are negative
+        const pair = q.shape === 'feetAndInches' || q.shape === 'poundsAndOunces';
+        const negative = (v: Quantity['values'][number]) => ({ ...v, number: { ...v.number, value: -Math.abs(v.number.value) } });
         const [first, ...rest] = q.values;
-        return { ...q, values: [{ ...first!, number: { ...first!.number, value: -Math.abs(first!.number.value) } }, ...rest] };
+        return { ...q, values: [negative(first!), ...(pair ? rest.map(negative) : rest)] };
     },
 };
 
-/** 53 1/2/53 1/2x11x93 1/4": when only the end of a size can be read, converting that end would be wrong */
+/** 53 1/2/53 1/2x11x93 1/4", 3 x 4 x 5 x 6 ft: when only the end of a size can be read, converting that end would be wrong.
+ *  A side before the x with a unit of its own is a value of its own: 5 ft x 10 ft x 2 in converts each side. */
 const sizeTail: Rule = {
     name: 'end of a larger size',
     apply(q, tokens) {
-        const before = tokens[q.tokens.first - 1];
-        const isX = before?.kind === 'times' || (before?.kind === 'keyword' && before.keyword === 'x');
-        return isX && glued(before) && glued(tokens[q.tokens.first]) && tokens[q.tokens.first - 2]?.kind === 'number' ? null : q;
+        return afterSizeSeparator(tokens, q.tokens.first) && tokens[q.tokens.first - 2]?.kind === 'number' ? null : q;
     },
 };
 

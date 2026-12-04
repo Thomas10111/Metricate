@@ -3,11 +3,15 @@
 // tested with jsdom.
 
 import { insertionsFor } from '../../engine/src/index.ts';
+import { unicodeFractions } from '../../engine/src/tokenizer.ts';
 import type { Insertion, Options } from '../../engine/src/types.ts';
 import { applyToBlock, type Block, blockOf, excludedSelector, textBlocks, valueTag } from './blocks.ts';
 
 /** Blocks without a digit or a number word cannot hold a quantity; skipping them keeps long pages fast */
-const mayHoldQuantity = /[0-9０-９¼½¾⅓⅔⅛⅜⅝⅞]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|half|quarter|third)\b/i;
+const mayHoldQuantity = new RegExp(
+    `[0-9０-９${Object.keys(unicodeFractions).join('')}]`
+    + '|\\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|half|quarter|third)\\b',
+    'i');
 
 export interface Hooks {
     /** The engine; tests replace it to simulate a failure */

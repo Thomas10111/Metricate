@@ -41,6 +41,7 @@ const SHOW_ELEMENT_AND_TEXT = 0x1 | 0x4;
 const FILTER_ACCEPT = 1;
 const FILTER_REJECT = 2;
 const TEXT_NODE = 3;
+const ELEMENT_NODE = 1;
 
 export interface Piece {
     node: Text;
@@ -154,6 +155,25 @@ export function blockOf(node: Node): Element | null {
         el = el.parentElement;
     }
     return el;
+}
+
+/** What to convert again when the page adds a node: the block it belongs to, so a value split across it, or a metric
+ *  value already given next to it, is seen. But an added element with blocks inside (a card in a feed) is converted
+ *  on its own, and an added inline element never makes the whole <body> pending. */
+export function blockToReconvert(node: Node): Element | null {
+    if (node.nodeType !== TEXT_NODE && node.nodeType !== ELEMENT_NODE) {
+        return null;
+    }
+    if (node.nodeType === ELEMENT_NODE) {
+        const el = node as Element;
+        const hasBlocks = [...el.querySelectorAll('*')].some(child => !isInline(child));
+        if (!isInline(el) || hasBlocks) {
+            return el;
+        }
+        const block = blockOf(el);
+        return block === null || block === el.ownerDocument.body || block === el.ownerDocument.documentElement ? el : block;
+    }
+    return blockOf(node);
 }
 
 /** A superscript 2 or 3 as ² or ³, so “mi<sup>3</sup>” reads as “mi³”; other text as it is */
