@@ -97,6 +97,18 @@ export const foundInUse: Case[] = [
     none('Total capacity 28,537,000 acre⋅ft (35.200 km3)', hoover),
     none('a reservoir of 10,000 acre·ft', { note: 'Metricate does not convert acre-feet; better nothing than an area' }),
 
+    // popular pages, 2026-12-04
+    none('James finished with 20 points (9-12 FG, 2-3 3Pt, 0-1 FT), seven rebounds, seven assists', { source: 'nba.com, player page, 2026-12-04', note: 'free throws' }),
+    one('Roasting at 325F. Been in for 2 hours.', '325F', 162.7778, '°C', { source: 'reddit.com/r/Cooking, 2026-12-04', note: 'a glued F after “at”' }),
+    none('Pressure 30.23 in', { source: 'cnn.com/weather, 2026-12-04', note: 'inches of mercury' }),
+    none('30.23 in', { source: 'cnn.com/weather, 2026-12-04', limitation: 'the label “Pressure” is in the block before; the engine sees only “30.23 in”' }),
+    none('Bookcase corner comb w ext units, white, 53 1/2/53 1/2x11x93 1/4 "', { source: 'ikea.com/us, BILLY, 2026-12-04', note: 'two widths with a slash: better nothing than the end of the size' }),
+    none('Bookcase with foldable table, white, 31 1/2x12 3/4/44 1/4x41 3/4 "', { source: 'ikea.com/us, BILLY, 2026-12-04' }),
+    one('Bookcase, white, 31 1/2x11x79 1/2 "', '79 1/2 "', [80.01, 27.94, 201.93], 'cm', { source: 'ikea.com/us, BILLY, 2026-12-04' }),
+    one('Clinique Happy by Clinique perfume women EDP 1.7 oz New in Box', '1.7 oz', 50.276, 'mL', {
+        source: 'ebay.com, 2026-12-04', limitation: 'perfume is sold by the fluid ounce: “oz” is a volume here, which needs to know the product',
+    }),
+
     // fractions with ⁄ (Wikipedia's frac template)
     one('minim (1⁄9600 pint)', '1⁄9600 pint', 0.04928921594, 'mL', { source: 'en.wikipedia.org/wiki/Imperial_units, 2026-12-02', note: 'a denominator of four digits' }),
     one('a length of 39 47⁄127 inches', '39 47⁄127 inches', 100, 'cm', { note: 'a mixed number with a large denominator' }),

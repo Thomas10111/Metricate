@@ -149,6 +149,8 @@ reject the expression, and every candidate overlapping it is rejected too.
 | A word such as "square" or "high" between the value and the bracket | 50 ft square (15 m); 7 feet high (2.1 m) | skip, already given |
 | A unit multiplied by another with ⋅ or · | 28,537,000 acre⋅ft | skip, a different quantity |
 | "minus" or "negative" before the number | minus 108 F | negative value |
+| A size read only from its end, after a glued x | 53 1/2/53 1/2x11x93 1/4" | skip, better nothing than part of a size |
+| FT in a text with FG | (9-12 FG, 0-1 FT) | skip, free throws |
 | ’ or " closing a quotation | ‘north of 15’ votes; the “747” project | skip, a quotation mark |
 | " after a number of 1000 or more | NY 10118" | skip |
 | Unit joined to a word that changes it | in-flight, lb-ft, foot-pounds | skip |
@@ -161,10 +163,13 @@ in"), glued with a hyphen ("10-in"), a dimension word after it ("3 in
 wide"), "a" before the number and a noun after "in" ("a 55 in TV"), or a
 decimal or fraction ("12.3 in"). Evidence against overrides it: an article,
 pronoun or determiner after "in" ("in the", "in my"), a number that looks
-like a year (whole, 1000 to 2100), or a number after "in" ("1 in 10").
+like a year (whole, 1000 to 2100), a number after "in" ("1 in 10"), or
+"pressure" or "barometer" before it ("Pressure 30.23 in", inches of mercury).
 "born in 1948 in the year of the dragon" is therefore not converted. The
 same applies to ' ’ and " as feet and inches, and to number words such as
-"one". Unambiguous units such as ft, lbs and mph need no evidence.
+"one", and to a lone F: "212 F" with a space, or glued after "at", "preheat"
+or "oven" ("roasting at 325F"), but not "the 777F". Unambiguous units such as
+ft, lbs and mph need no evidence.
 
 **Accepted limitations** (tests marked todo, or documented): "6sqft" as the
 name of a website, a stress in psi written out in a headline ("18,000-Pound
@@ -176,8 +181,10 @@ the tokens around a value: idioms ("killed both birds with one stone" is not
 6.4 kg) and feet as a body part ("the first person to put two feet on the
 summit"). They are todo cases in `engine/test/cases/found-in-use.ts`; rules
 for single phrases would only move the problem, so they wait for a
-different approach. Also outside a block's text: a map scale that shows
-"60km" and "37miles" in separate elements.
+different approach. So does product knowledge: perfume is sold by the fluid
+ounce, so "EDP 1.7 oz" is 50 mL, not 48 g. Also outside a block's text: a map
+scale that shows "60km" and "37miles" in separate elements, and a label in
+the block before the value ("Pressure", then "30.23 in").
 
 ## Formatter and inserter
 

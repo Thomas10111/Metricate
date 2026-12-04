@@ -96,6 +96,9 @@ const groups: [string, Case[]][] = [
 /** Expected values must be exact, not rounded: with a 1 % tolerance, a value rounded by 0.5 % lets
  *  a rounding error of 1.5 % pass, or fails a correct one (docs/DESIGN.md, Testing) */
 function checkExact(c: Case): void {
+    if (c.limitation !== undefined) {
+        return; // the expected conversion is one Metricate cannot make yet, so there is nothing exact to compare with
+    }
     const options = { ...defaultOptions, ...c.options };
     const quantities = findQuantities(c.text, options);
     for (const e of c.expect) {

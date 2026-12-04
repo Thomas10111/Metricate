@@ -366,6 +366,17 @@ function opensQuotation(tokens: Token[], j: number): boolean {
     return (s.text === "'" || s.text === '"') && (previous === undefined || s.spaceBefore || previous.kind === 'open' || previous.kind === 'punctuation');
 }
 
+/** Words before a barometer reading in inches of mercury */
+const pressureWords = new Set(['pressure', 'barometer', 'barometric']);
+
+/** A glued F is a temperature after “at”, “preheat” or “oven”, and after “to” that follows one of them:
+ *  roasting at 325F, preheat oven to 350F; not “the 777F” or “upgraded to 747F” */
+function ovenBefore(tokens: Token[], k: number): boolean {
+    const lead = ['preheat', 'preheated', 'oven'];
+    const word = lower(tokens[k - 1]);
+    return word === 'at' || lead.includes(word) || (word === 'to' && lead.includes(lower(tokens[k - 2])));
+}
+
 /** “in”, “stone”, “F” are units only with evidence for it (docs/DESIGN.md) */
 const possibleUnitEvidence: Rule = {
     name: 'evidence for a possible unit',
@@ -386,14 +397,19 @@ const possibleUnitEvidence: Rule = {
 
         // evidence against
         if (unitToken.unit === 'fahrenheit'
-            && (!unitToken.spaceBefore || (isHyphen(tokens[firstValueIndex(q, tokens) - 1]) && glued(number)) || (next !== undefined && glued(next) && (next.kind === 'dash' || isWord(next))))) {
-            return null; // a lone F only as in “212 F”: not 747-200F, 747-8F or F-BPVJ
+            && ((!unitToken.spaceBefore && !ovenBefore(tokens, firstValueIndex(q, tokens)))
+                || (isHyphen(tokens[firstValueIndex(q, tokens) - 1]) && glued(number))
+                || (next !== undefined && glued(next) && (next.kind === 'dash' || isWord(next))))) {
+            return null; // a lone F only as in “212 F” or “roasting at 325F”: not 747-200F, 747-8F or F-BPVJ
+        }
+        if (unitToken.unit === 'inch' && tokens.slice(Math.max(0, u - 4), u).some(t => pressureWords.has(lower(t)))) {
+            return null; // Pressure 30.23 in: inches of mercury, not a length
         }
         if (next?.kind === 'number') {
             return null; // 1 in 10
         }
-        if (isWord(next) && glued(next) === false && functionWords.has(lower(next))) {
-            return null; // in the, in my
+        if (isWord(next) && glued(next) === false && functionWords.has(lower(next)) && !(unitToken.unit === 'fahrenheit' && ovenBefore(tokens, firstValueIndex(q, tokens)))) {
+            return null; // in the, in my; but bake at 350F for 10 minutes
         }
         if (next?.kind === 'word' && /^\p{Lu}\p{Ll}/u.test(next.text)) {
             return null; // in Ohio
@@ -412,6 +428,7 @@ const possibleUnitEvidence: Rule = {
             || next === undefined || next.kind === 'punctuation' || next.kind === 'close' || next.kind === 'open' || next.kind === 'quote'
             || next.kind === 'times' || (next.kind === 'keyword' && next.keyword === 'x') || (isHyphen(next) && glued(next))
             || dimensionWords.has(lower(next))
+            || (unitToken.unit === 'fahrenheit' && ovenBefore(tokens, firstValueIndex(q, tokens))) // bake at 350F for
             || (unitToken.unit === 'inch' && /^an?$/i.test(article?.text ?? '') && next.kind === 'word'); // a 55 in TV, but not a 10 stone wall
         return evidence ? settle(q, 'possibleUnit') : null;
     },
@@ -464,9 +481,28 @@ const signWord: Rule = {
     },
 };
 
+/** 53 1/2/53 1/2x11x93 1/4": when only the end of a size can be read, converting that end would be wrong */
+const sizeTail: Rule = {
+    name: 'end of a larger size',
+    apply(q, tokens) {
+        const before = tokens[q.tokens.first - 1];
+        const isX = before?.kind === 'times' || (before?.kind === 'keyword' && before.keyword === 'x');
+        return isX && glued(before) && glued(tokens[q.tokens.first]) && tokens[q.tokens.first - 2]?.kind === 'number' ? null : q;
+    },
+};
+
+/** 9-12 FG, 0-1 FT: free throws in a basketball box score, not feet */
+const freeThrows: Rule = {
+    name: 'free throws',
+    apply(q, tokens) {
+        const unit = tokens.slice(q.tokens.first, q.tokens.last + 1).find(t => t.unit === 'foot');
+        return unit?.text === 'FT' && tokens.some(t => t.text === 'FG') ? rejectExpression : q;
+    },
+};
+
 const rules: Rule[] = [
     nameBeforeNumber, currencyBeforeNumber, arcminutes, metricAlreadyGiven, temperatureDifference,
-    quoteAsUnit, possibleUnitEvidence, joinedWord, multipliedUnit, signWord,
+    quoteAsUnit, possibleUnitEvidence, joinedWord, multipliedUnit, signWord, sizeTail, freeThrows,
 ];
 
 /** Apply the context rules to the candidates; drops rejected ones and those with unsettled doubts */

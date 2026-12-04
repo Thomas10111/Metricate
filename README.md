@@ -37,7 +37,8 @@ you open, including content that loads later as you scroll.
   access. It reads the text of the page in your browser and changes it
   there; nothing is stored or sent anywhere.
 
-Something converted wrongly, or a measurement missed? Please report it with
+Something converted wrongly, or a measurement missed? Please
+[open an issue](https://github.com/Thomas10111/Metricate/issues) with
 the sentence as it appears on the page and, if possible, the page's address.
 
 ## How it works

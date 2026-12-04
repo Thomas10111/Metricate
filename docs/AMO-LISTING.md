@@ -56,8 +56,9 @@ the demo pages next to them (text written for Metricate, no real site):
 - **License:** MIT
 - **Privacy policy:** not needed; Metricate collects no data
   (`data_collection_permissions: none` in the manifest).
-- **Support site / email:** the GitHub repository's issues page once the
-  repository is public; otherwise leave empty.
+- **Homepage:** https://github.com/Thomas10111/Metricate
+- **Support site:** https://github.com/Thomas10111/Metricate/issues
+- **Support email:** leave empty; questions go to the issues page.
 - **Source code:** yes, the content script is bundled. Upload the zip from
   `npm run source` (see "Building from source" in the README).
 
