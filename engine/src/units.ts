@@ -59,6 +59,9 @@ export const keywords: Record<string, Keyword> = {
 export const degreeWords = new Set(['degree', 'degrees', 'deg']);
 /** Degree signs before F: °F, ºF (the masculine ordinal º is often used as a degree sign) */
 export const degreeSigns = new Set(['°', 'º']);
+/** Quotes read as feet or inches after a number: 6' or 6’, 12" or 12” or 12“ */
+export const footQuotes = new Set(["'", '’']);
+export const inchQuotes = new Set(['"', '”', '“']);
 
 /** What each unit measures; compound units are built from these (dimensionOf in parser.ts) */
 export const unitDimensions: Record<UnitId, 'length' | 'mass' | 'volume' | 'area' | 'time' | 'temperature' | 'power' | 'fuelEconomy'> = {

@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { convertExact } from '../src/converter.ts';
+import { convert } from '../src/converter.ts';
 import { conversionsFor, defaultOptions, findQuantities, metricate } from '../src/index.ts';
 import type { Conversion } from '../src/types.ts';
 import type { Case, ExpectedConversion } from './cases/case.ts';
@@ -100,10 +100,10 @@ function checkExact(c: Case): void {
         return; // the expected conversion is one Metricate cannot make yet, so there is nothing exact to compare with
     }
     const options = { ...defaultOptions, ...c.options };
-    const quantities = findQuantities(c.text, options);
+    const quantities = findQuantities(c.text);
     for (const e of c.expect) {
         const q = quantities.find(q => q.span.end === positionAfter(c.text, e));
-        const exact = q === undefined ? null : convertExact(q, options);
+        const exact = q === undefined ? null : convert(q, options, true);
         if (exact === null || e.unit === '°C') {
             continue; // not found yet, which the case itself reports; temperatures are whole degrees
         }

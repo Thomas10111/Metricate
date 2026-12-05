@@ -6,6 +6,7 @@
 // too large. Numbers are rounded here, by the rules in formatter.ts.
 
 import { roundTemperature, roundValue } from './formatter.ts';
+import { isPair } from './tokens.ts';
 import type { MetricValue, Options, Quantity, UnitId, UnitTerm } from './types.ts';
 import { systemUnits } from './units.ts';
 
@@ -75,14 +76,10 @@ const startVolumeOfCube: Partial<Record<UnitId, string>> = { inch: 'mL', foot: '
 const startAreaOfSquare: Partial<Record<UnitId, string>> = { inch: 'cm²', foot: 'm²', yard: 'm²', mile: 'km²' };
 const timeUnit: Partial<Record<UnitId, string>> = { hour: 'h', minute: 'min', second: 's' };
 
-/** Convert a quantity to metric, or null when it is not converted (teaspoons without the option, 0 mpg) */
-export function convert(q: Quantity, options: Options): MetricValue | null {
-    return withSystem(q, options, convertAny(q, inSystem(q, options), false));
-}
-
-/** The same, without rounding: for tests that compare with exact values */
-export function convertExact(q: Quantity, options: Options): MetricValue | null {
-    return withSystem(q, options, convertAny(q, inSystem(q, options), true));
+/** Convert a quantity to metric, or null when it is not converted (teaspoons without the option, 0 mpg).
+ *  exact: without rounding, for tests that compare with exact values. */
+export function convert(q: Quantity, options: Options, exact = false): MetricValue | null {
+    return withSystem(q, options, convertAny(q, inSystem(q, options), exact));
 }
 
 /** The system the text names wins over the option: “3 US gallons” on a UK page */
@@ -108,14 +105,16 @@ function convertAny(q: Quantity, options: Options, exact: boolean): MetricValue 
     if (!options.spoons && q.unit.some(t => t.unit === 'teaspoon' || t.unit === 'tablespoon')) {
         return null;
     }
-    const values = q.shape === 'feetAndInches' || q.shape === 'poundsAndOunces'
+    const values = isPair(q.shape)
         ? [{ value: q.values[0]!.number.value * siSize(q.unit[0]!.unit, options) + q.values[1]!.number.value * siSize(q.subunit!, options), sigFigs: 0, si: true }]
         : q.values.map(v => ({ value: v.number.value, sigFigs: v.number.sigFigs, si: false }));
-    const round = (x: number, sigFigs: number) => exact ? x : options.rounding ? roundValue(x, sigFigs) : Math.round(x * 100) / 100;
+    // without the rounding option, 2 decimal places
+    const rounder = (rule: (x: number) => number) => (x: number) => exact ? x : options.rounding ? rule(x) : Math.round(x * 100) / 100;
+    const round = (x: number, sigFigs: number) => rounder(y => roundValue(y, sigFigs))(x);
 
     switch (q.dimension) {
         case 'temperature': {
-            const numbers = values.map(v => (v.value - 32) * 5 / 9).map(x => exact ? x : options.rounding ? roundTemperature(x) : Math.round(x * 100) / 100);
+            const numbers = values.map(v => (v.value - 32) * 5 / 9).map(rounder(roundTemperature));
             return { shape: q.shape, numbers, unit: '°C' };
         }
         case 'temperatureDifference': // no offset, and the 1 % rule: “up to 15 °F” is 8.3 °C, not 8 °C
@@ -173,7 +172,7 @@ function stepped(values: { value: number, sigFigs: number, si: boolean }[], q: Q
         k++;
     }
     const step = steps[k]!;
-    return { shape: q.shape === 'feetAndInches' || q.shape === 'poundsAndOunces' ? 'value' : q.shape,
+    return { shape: isPair(q.shape) ? 'value' : q.shape,
         numbers: si.map((x, n) => round(x / step.size, values[n]!.sigFigs)), unit: step.unit };
 }
 

@@ -11,15 +11,11 @@
 // the context rules: a word that is only sometimes a unit, a quote read as
 // feet or inches, a unit joined to a word by a hyphen.
 
-import type { Dimension, Doubt, Keyword, Quantity, Shape, System, Token, UnitId, UnitTerm } from './types.ts';
-import { compoundUnits, systemUnits, systemWords, unitDimensions } from './units.ts';
+import { glued, isHyphen, isKeyword, isNumber, isTimes, looksLikeYear } from './tokens.ts';
+import type { Dimension, Doubt, Quantity, Shape, System, Token, UnitId, UnitTerm } from './types.ts';
+import { compoundUnits, footQuotes, inchQuotes, systemUnits, systemWords, unitDimensions } from './units.ts';
 
-const isNumber = (t: Token | undefined): boolean => t?.kind === 'number';
-const isKeyword = (t: Token | undefined, k: Keyword): boolean => t?.kind === 'keyword' && t.keyword === k;
 const isDash = (t: Token | undefined): boolean => t?.kind === 'dash';
-const isHyphen = (t: Token | undefined): boolean => t?.kind === 'dash' && '-‐‑'.includes(t.text);
-/** Written without a space before it */
-const glued = (t: Token | undefined): boolean => t !== undefined && !t.spaceBefore;
 
 interface UnitRead {
     terms: UnitTerm[];
@@ -76,7 +72,7 @@ function valueRule(tokens: Token[], i: number): Quantity | null {
 
 /** 3-5 lbs, 8 to 18 mph, 14- to 16-mile, 20 feet to 35 feet, 105°F-115°F, between 100 and 200 ft */
 function rangeRule(tokens: Token[], i: number): Quantity | null {
-    if (isKeyword(tokens[i - 1], 'x') || tokens[i - 1]?.kind === 'times') {
+    if (isTimes(tokens[i - 1])) {
         return null; // 2 x 4 - 8 ft: the 4 belongs to a size
     }
     const lowerTail = readValueTail(tokens, i);
@@ -112,8 +108,7 @@ function rangeRule(tokens: Token[], i: number): Quantity | null {
     // a range goes up, or down to 0 (70–0 mph); it may go down only when it is clearly a range:
     // a unit on both ends, a suspended hyphen (1/2- to 1/4-inch), or “between” (between 5 and 3 ft).
     // Not: Route 66-5 miles, from 2007 to 3 miles, between 2010 and 5 miles
-    const year = Number.isInteger(lower) && lower >= 1000 && lower <= 2100;
-    if (!(lower < upper || upper === 0 || lowerTail !== null || suspended || (between && !year))) {
+    if (!(lower < upper || upper === 0 || lowerTail !== null || suspended || (between && !looksLikeYear(lower)))) {
         return null;
     }
     const doubts = [...(lowerTail?.doubts ?? []), ...upperTail.doubts];
@@ -138,14 +133,13 @@ function listRule(tokens: Token[], i: number): Quantity | null {
     return tail === null ? null : make(tokens, 'list', items, tail.terms, i, tail.next - 1, tail.doubts);
 }
 
-/** 3 x 4 ft, 1×2×3 in, 4 by 8 feet, 24"x18", 12"W x 8"D x 4"H */
 /** The number at i follows an x or × that follows a side: 4 in “3 x 4 ft”, 5 in “3" x 5"” */
 export function afterSizeSeparator(tokens: Token[], i: number): boolean {
-    const x = tokens[i - 1];
     const side = tokens[i - 2];
-    return (isKeyword(x, 'x') || x?.kind === 'times') && (isNumber(side) || side?.kind === 'unit' || side?.kind === 'quote');
+    return isTimes(tokens[i - 1]) && (isNumber(side) || side?.kind === 'unit' || side?.kind === 'quote');
 }
 
+/** 3 x 4 ft, 1×2×3 in, 4 by 8 feet, 24"x18", 12"W x 8"D x 4"H */
 function sizeRule(tokens: Token[], i: number): Quantity | null {
     if (afterSizeSeparator(tokens, i)) {
         return null; // only from the first side: 3 x 4 x 5 x 6 ft must not leave 4 x 5 x 6 ft
@@ -172,7 +166,7 @@ function sizeRule(tokens: Token[], i: number): Quantity | null {
             k += 4;
             continue;
         }
-        if (!(isKeyword(separator, 'x') || separator?.kind === 'times' || isKeyword(separator, 'by')) || !isNumber(tokens[k + 1])) {
+        if (!(isTimes(separator) || isKeyword(separator, 'by')) || !isNumber(tokens[k + 1])) {
             break;
         }
         sides.push(k + 1);
@@ -222,11 +216,7 @@ function pairRule(tokens: Token[], i: number): Quantity | null {
     // the first unit is evidence that a following “in” means inches
     const doubts = [...big.doubts, ...small.doubts.filter(d => d !== 'possibleUnit')];
     const end = afterAbbreviationDot(tokens, small.next);
-    const q = make(tokens, isLengthPair ? 'feetAndInches' : 'poundsAndOunces', [i, j], big.terms, i, end - 1, doubts);
-    if (q !== null) {
-        q.subunit = smallUnit;
-    }
-    return q;
+    return make(tokens, isLengthPair ? 'feetAndInches' : 'poundsAndOunces', [i, j], big.terms, i, end - 1, doubts, smallUnit);
 }
 
 /** 7-foot-2, 6-foot-11: feet and inches written as a height, the inches without a unit */
@@ -239,11 +229,7 @@ function heightRule(tokens: Token[], i: number): Quantity | null {
     if (!Number.isInteger(inches.number!.value) || inches.number!.value > 11 || isHyphen(tokens[i + 5])) {
         return null; // not inches, or 7-foot-2-inch, which the joined words cover
     }
-    const q = make(tokens, 'feetAndInches', [i, i + 4], [{ unit: 'foot', power: 1 }], i, i + 4, []);
-    if (q !== null) {
-        q.subunit = 'inch';
-    }
-    return q;
+    return make(tokens, 'feetAndInches', [i, i + 4], [{ unit: 'foot', power: 1 }], i, i + 4, [], 'inch');
 }
 
 // ---- Reading units ----
@@ -410,7 +396,7 @@ function readQuote(tokens: Token[], j: number): UnitRead | null {
     if (t.text === "'" && tokens[j + 1]?.text === "'" && glued(tokens[j + 1])) {
         return { terms: [{ unit: 'inch', power: 1 }], next: j + 2, doubts: ['quote'] }; // ''
     }
-    const unit: UnitId | null = "'’".includes(t.text) ? 'foot' : '"”“'.includes(t.text) ? 'inch' : null;
+    const unit: UnitId | null = footQuotes.has(t.text) ? 'foot' : inchQuotes.has(t.text) ? 'inch' : null;
     return unit === null ? null : { terms: [{ unit, power: 1 }], next: j + 1, doubts: ['quote'] };
 }
 
@@ -426,7 +412,7 @@ function sameTerms(a: UnitTerm[], b: UnitTerm[]): boolean {
 // ---- Dimensions ----
 
 /** What a unit measures, or null when the combination makes no sense (cubic pounds) */
-export function dimensionOf(terms: UnitTerm[]): Dimension | null {
+function dimensionOf(terms: UnitTerm[]): Dimension | null {
     if (terms.length === 1 && terms[0]!.power === 1) {
         const d = unitDimensions[terms[0]!.unit];
         if (d === 'temperature' || d === 'power' || d === 'fuelEconomy') {
@@ -455,7 +441,8 @@ export function dimensionOf(terms: UnitTerm[]): Dimension | null {
     return null;
 }
 
-function make(tokens: Token[], shape: Shape, valueIndices: number[], terms: UnitTerm[], first: number, last: number, doubts: Doubt[]): Quantity | null {
+function make(tokens: Token[], shape: Shape, valueIndices: number[], terms: UnitTerm[], first: number, last: number, doubts: Doubt[],
+    subunit?: UnitId): Quantity | null {
     const dimension = dimensionOf(terms);
     if (dimension === null) {
         return null;
@@ -463,8 +450,9 @@ function make(tokens: Token[], shape: Shape, valueIndices: number[], terms: Unit
     const system = systemIn(tokens, first, last);
     return {
         shape,
-        values: valueIndices.map(k => ({ number: tokens[k]!.number!, span: tokens[k]!.span })),
+        values: valueIndices.map(k => ({ number: tokens[k]!.number!, token: k })),
         unit: terms,
+        ...(subunit === undefined ? {} : { subunit }),
         dimension,
         span: { start: tokens[first]!.span.start, end: tokens[last]!.span.end },
         tokens: { first, last },

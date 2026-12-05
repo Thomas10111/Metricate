@@ -19,7 +19,7 @@ export const functionWords = new Set([
 /** Words joined to a unit by a hyphen that turn it into something else (in-flight, lb-ft, foot-pounds, stone-to-building) */
 export const harmfulJoinedWords = new Set([
     'to', 'flight', 'depth', 'house', 'line', 'law', 'laws', 'store', 'game', 'ft', 'lb', 'lbs', 'pound', 'pounds',
-    'foot', 'feet', 'person', 'joke', 'law',
+    'foot', 'feet', 'person', 'joke',
 ]);
 
 /** Shortened words after an opening ‘, which therefore opens no quotation: ‘til, rock ‘n’ roll */
@@ -60,3 +60,16 @@ export const metricWords = new Set([
     'watt', 'watts', 'megawatt', 'megawatts', 'pascal', 'pascals', 'kilopascal', 'kilopascals',
     'megapascal', 'megapascals', 'hectopascal', 'hectopascals', 'newton', 'newtons', 'kn', 'joule', 'joules', 'kj',
 ]);
+
+/** Words that can stand between a value and the bracket with its metric value, as Wikipedia's convert template
+ *  writes them: 50 ft square (15 m), 7 feet high (2.1 m) */
+export const wordsBeforeBracket = new Set(['square', 'high', 'tall', 'wide', 'long', 'deep', 'thick', 'across']);
+
+/** Words before a barometer reading in inches of mercury: Pressure 30.23 in */
+export const pressureWords = new Set(['pressure', 'barometer', 'barometric']);
+
+/** Words before a temperature with a glued F that make it an oven temperature: preheat oven to 350F */
+export const ovenWords = new Set(['preheat', 'preheated', 'oven']);
+
+/** Energy units before a slash, as in kWh/100 mi (hours are already marked as units by the tokenizer) */
+export const energyUnitWords = new Set(['kwh', 'wh']);

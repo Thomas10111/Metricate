@@ -40,10 +40,10 @@ export const excludedSelector = [
 const SHOW_ELEMENT_AND_TEXT = 0x1 | 0x4;
 const FILTER_ACCEPT = 1;
 const FILTER_REJECT = 2;
-const TEXT_NODE = 3;
-const ELEMENT_NODE = 1;
+export const TEXT_NODE = 3;
+export const ELEMENT_NODE = 1;
 
-export interface Piece {
+interface Piece {
     node: Text;
     /** Position of the node's text in the block text */
     start: number;
@@ -56,12 +56,12 @@ export interface Block {
     text: string;
 }
 
-const isInline = (el: Element): boolean => inlineTags.has(el.tagName.toUpperCase());
+export const isInline = (el: Element): boolean => inlineTags.has(el.tagName.toUpperCase());
 
 /** Whether text in el is in a language other than English, by the nearest lang attribute: a German page
  *  (`<html lang="de">`) needs no conversion, but an English quotation in it (`<p lang="en">`) does.
  *  No lang, an empty one or “und” (undetermined) counts as English. */
-export function inOtherLanguage(el: Element | null): boolean {
+function inOtherLanguage(el: Element | null): boolean {
     const lang = el?.closest('[lang]')?.getAttribute('lang')?.trim().toLowerCase() ?? '';
     return lang !== '' && lang !== 'und' && !/^en(-|$)/.test(lang);
 }
@@ -186,14 +186,33 @@ export function blockToReconvert(node: Node): Element | null {
     }
     if (node.nodeType === ELEMENT_NODE) {
         const el = node as Element;
-        const hasBlocks = [...el.querySelectorAll('*')].some(child => !isInline(child));
-        if (!isInline(el) || hasBlocks) {
+        if (!isInline(el) || hasBlockInside(el)) {
             return el;
         }
         const block = blockOf(el);
         return block === null || block === el.ownerDocument.body || block === el.ownerDocument.documentElement ? el : block;
     }
     return blockOf(node);
+}
+
+/** Whether an element has a block element inside; stops at the first, since a feed card can be large */
+function hasBlockInside(el: Element): boolean {
+    for (const child of el.querySelectorAll('*')) {
+        if (!isInline(child)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** The piece that holds the character before the position */
+function pieceBefore(block: Block, at: number): Piece | undefined {
+    for (let k = block.pieces.length - 1; k >= 0; k--) {
+        if (block.pieces[k]!.start < at) {
+            return block.pieces[k];
+        }
+    }
+    return block.pieces[0];
 }
 
 /** A superscript 2 or 3 as ² or ³, so “mi<sup>3</sup>” reads as “mi³”; other text as it is */
@@ -231,8 +250,7 @@ export function applyToBlock(block: Block, insertions: Insertion[]): void {
     }
     // from the end, so earlier positions stay valid
     for (const insertion of [...insertions].sort((a, b) => b.at - a.at)) {
-        // the node that holds the character before the position
-        const piece = [...block.pieces].reverse().find(p => p.start < insertion.at) ?? block.pieces[0];
+        const piece = pieceBefore(block, insertion.at);
         if (piece === undefined) {
             continue;
         }

@@ -8,6 +8,7 @@
 // "2 10" one number or two?) and leaves the rest to the parser and the
 // context rules (is this dash a range or a minus sign? is this “in” inches?).
 
+import { glued } from './tokens.ts';
 import type { ParsedNumber, Token, TokenKind } from './types.ts';
 import { areaVolumeWords, degreeSigns, degreeWords, keywords, possibleUnitWords, unitSymbols, unitWords } from './units.ts';
 
@@ -35,7 +36,9 @@ const singleCharKinds: [string, TokenKind][] = [
 
 const isDigit = (c: string | undefined): boolean => c !== undefined && c >= '0' && c <= '9';
 const isAlphanumeric = (c: string | undefined): boolean => c !== undefined && /[\p{L}\p{N}]/u.test(c);
-const isSpace = (c: string | undefined): boolean => c !== undefined && /\s/u.test(c);
+const isSpace = (c: string | undefined): boolean => c === ' ' || (c !== undefined && /\s/u.test(c));
+/** The characters a number can start with: a digit, a sign, a decimal point, a fraction such as ½ */
+const mayStartNumber = (c: string): boolean => isDigit(c) || signs.includes(c) || c === '.' || c in unicodeFractions;
 
 const wordPattern = /[\p{L}\p{M}](?:[\p{L}\p{M}\p{N}]|['’](?=\p{L}))*/uy;
 
@@ -69,12 +72,12 @@ export function tokenize(text: string): Token[] {
             i += c.length;
             continue;
         }
-        const ordinal = /^\d+(?:st|nd|rd|th)(?![\p{L}\p{N}])/iu.exec(scan.slice(i));
+        const ordinal = isDigit(c) ? /^\d+(?:st|nd|rd|th)(?![\p{L}\p{N}])/iu.exec(scan.slice(i)) : null;
         if (ordinal !== null) {
             push('word', i + ordinal[0].length); // 1st, 25th: a position, not a quantity
             continue;
         }
-        const number = readNumber(scan, i);
+        const number = mayStartNumber(c) ? readNumber(scan, i) : null;
         if (number !== null) {
             push('number', number.end, number.number);
             continue;
@@ -276,9 +279,22 @@ const scales: Record<string, number> = {
     hundred: 1e2, thousand: 1e3, million: 1e6, billion: 1e9, trillion: 1e12,
 };
 
-const lower = (t: Token | undefined): string => t?.kind === 'word' ? t.text.toLowerCase() : '';
-const wholeNumber = (t: Token | undefined): number | undefined => cardinals[lower(t)] ?? tens[lower(t)];
-const glued = (t: Token | undefined): boolean => t !== undefined && !t.spaceBefore;
+/** The word in lower case; '' for any token that is not a word (a unit or a keyword is never a number word) */
+const wordText = (t: Token | undefined): string => t?.kind === 'word' ? t.text.toLowerCase() : '';
+const wholeNumber = (word: string): number | undefined => cardinals[word] ?? tens[word];
+/** one to nine: the second word of twenty five or twenty-five */
+const digitWord = (word: string): number | undefined => {
+    const n = cardinals[word];
+    return n !== undefined && n >= 1 && n <= 9 ? n : undefined;
+};
+const isDashToken = (t: Token | undefined): boolean => t?.kind === 'dash' && t.text === '-';
+
+/** One token for the text from `from` to `to`, such as a number written in several words */
+function joinTokens(text: string, from: Token, to: Token, kind: TokenKind): Token {
+    return { kind, text: text.slice(from.span.start, to.span.end), span: { start: from.span.start, end: to.span.end }, spaceBefore: from.spaceBefore };
+}
+const numberToken = (text: string, from: Token, to: Token, value: number, sigFigs: number): Token =>
+    ({ ...joinTokens(text, from, to, 'number'), number: { value, sigFigs } });
 
 /** Merge sequences of number words that add up: twenty five, two hundred fifty, five hundred and fifty, two hundred twenty-five.
  *  Only sequences with such a step; single words, “twenty-five” and “two hundred” are left to combineNumberWords. */
@@ -286,91 +302,87 @@ function combineWordSequences(text: string, tokens: Token[]): Token[] {
     const merged: Token[] = [];
     for (let i = 0; i < tokens.length; i++) {
         const t = tokens[i]!;
-        if (wholeNumber(t) === undefined || tokens[i - 1]?.kind === 'number' || wholeNumber(tokens[i - 1]) !== undefined) {
+        const first = wholeNumber(wordText(t));
+        if (first === undefined || tokens[i - 1]?.kind === 'number' || wholeNumber(wordText(tokens[i - 1])) !== undefined) {
             merged.push(t);
             continue;
         }
         let total = 0;
-        let current = wholeNumber(t)!;
+        let current = first;
         let adds = false; // a step that adds, which combineNumberWords does not read
         let end = i;
         for (let j = i + 1; j < tokens.length; j++) {
             const w = tokens[j]!;
-            const n = wholeNumber(w);
+            const word = wordText(w);
+            const n = wholeNumber(word);
             const part = current % 100;
-            if (n !== undefined && w.spaceBefore && !(isDashToken(tokens[j + 1]) && glued(tokens[j + 1]) && cardinals[lower(tokens[j + 2])] === undefined) && part % 10 === 0 && ((part >= 20 && n >= 1 && n <= 9) || (part === 0 && current + total > 0 && n > 0))) {
+            const endsInTens = part >= 20 && part % 10 === 0; // twenty, two hundred fifty: a digit word may follow
+            // twenty five-foot: the five belongs to the hyphenated value after it
+            const startsHyphenated = isDashToken(tokens[j + 1]) && glued(tokens[j + 1]) && cardinals[wordText(tokens[j + 2])] === undefined;
+            const hyphenatedDigit = isDashToken(w) && glued(w) && glued(tokens[j + 1]) ? digitWord(wordText(tokens[j + 1])) : undefined;
+            if (n !== undefined && w.spaceBefore && !startsHyphenated
+                && ((endsInTens && n >= 1 && n <= 9) || (part === 0 && current + total > 0 && n > 0))) {
                 current += n; // twenty five; two hundred fifty
                 adds = true;
-            } else if (isDashToken(w) && glued(w) && part >= 20 && part % 10 === 0 && glued(tokens[j + 1]) && (cardinals[lower(tokens[j + 1])] ?? 0) >= 1 && cardinals[lower(tokens[j + 1])]! <= 9) {
-                current += cardinals[lower(tokens[j + 1])]!; // two hundred twenty-five
+            } else if (hyphenatedDigit !== undefined && endsInTens) {
+                current += hyphenatedDigit; // two hundred twenty-five
                 j++;
-            } else if (lower(w) === 'hundred' && w.spaceBefore && current > 0 && current < 100) {
+            } else if (word === 'hundred' && w.spaceBefore && current > 0 && current < 100) {
                 current *= 100;
-            } else if (scales[lower(w)] !== undefined && lower(w) !== 'hundred' && w.spaceBefore && current > 0) {
-                total += current * scales[lower(w)]!;
+            } else if (scales[word] !== undefined && word !== 'hundred' && w.spaceBefore && current > 0) {
+                total += current * scales[word]!;
                 current = 0;
-            } else if (lower(w) === 'and' && (current >= 100 || total > 0) && current % 100 === 0 && (wholeNumber(tokens[j + 1]) ?? 0) > 0) {
+            } else if (word === 'and' && (current >= 100 || total > 0) && current % 100 === 0 && (wholeNumber(wordText(tokens[j + 1])) ?? 0) > 0) {
                 // five hundred and fifty; not “two and three feet”
             } else {
                 break;
             }
             end = j;
         }
-        if (!adds || lower(tokens[end]) === 'and') {
+        if (!adds || wordText(tokens[end]) === 'and') {
             merged.push(t);
             continue;
         }
-        const last = tokens[end]!;
-        merged.push({
-            kind: 'number', text: text.slice(t.span.start, last.span.end), span: { start: t.span.start, end: last.span.end },
-            spaceBefore: t.spaceBefore, number: { value: total + current, sigFigs: 0 },
-        });
+        merged.push(numberToken(text, t, tokens[end]!, total + current, 0));
         i = end;
     }
     return merged;
 }
 
-const isDashToken = (t: Token | undefined): boolean => t?.kind === 'dash' && t.text === '-';
-
 /** Merge number words into number tokens: two, twenty-five, a half, one-half, three quarters, 332.5 million */
 function combineNumberWords(text: string, tokens: Token[]): Token[] {
     const merged: Token[] = [];
-    const make = (from: Token, to: Token, value: number, sigFigs: number): Token => ({
-        kind: 'number',
-        text: text.slice(from.span.start, to.span.end),
-        span: { start: from.span.start, end: to.span.end },
-        spaceBefore: from.spaceBefore,
-        number: { value, sigFigs },
-    });
+    const make = (from: Token, to: Token, value: number, sigFigs: number) => numberToken(text, from, to, value, sigFigs);
 
     for (let i = 0; i < tokens.length; i++) {
         const t = tokens[i]!;
         const [next, afterNext] = [tokens[i + 1], tokens[i + 2]];
-        const whole = wholeNumber(t);
-        const hyphenated = next?.kind === 'dash' && next.text === '-' && glued(next) && glued(afterNext);
+        const [word, nextWord, afterNextWord] = [wordText(t), wordText(next), wordText(afterNext)];
+        const whole = wholeNumber(word);
+        const hyphenated = isDashToken(next) && glued(next) && glued(afterNext);
 
-        if (tens[lower(t)] !== undefined && hyphenated && ordinals.has(lower(afterNext))) {
+        if (tens[word] !== undefined && hyphenated && ordinals.has(afterNextWord)) {
             merged.push(t, next!, afterNext!); // Forty-Second Street, Forty-Third Street: a name, not a number
             i += 2;
             continue;
-        } else if (whole !== undefined && hyphenated && tens[lower(t)] !== undefined && (cardinals[lower(afterNext)] ?? 0) >= 1 && cardinals[lower(afterNext)]! <= 9) {
-            merged.push(make(t, afterNext!, whole + cardinals[lower(afterNext)]!, 0)); // twenty-five
+        } else if (tens[word] !== undefined && hyphenated && digitWord(afterNextWord) !== undefined) {
+            merged.push(make(t, afterNext!, tens[word]! + digitWord(afterNextWord)!, 0)); // twenty-five
             i += 2;
-        } else if (cardinals[lower(t)] !== undefined && hyphenated && fractionWords[lower(afterNext)] !== undefined) {
-            merged.push(make(t, afterNext!, cardinals[lower(t)]! * fractionWords[lower(afterNext)]!, 0)); // one-half, three-quarters
+        } else if (cardinals[word] !== undefined && hyphenated && fractionWords[afterNextWord] !== undefined) {
+            merged.push(make(t, afterNext!, cardinals[word]! * fractionWords[afterNextWord]!, 0)); // one-half, three-quarters
             i += 2;
-        } else if ((lower(t) === 'a' || lower(t) === 'an') && fractionWords[lower(next)] !== undefined && !lower(next).endsWith('s')) {
-            merged.push(make(t, next!, fractionWords[lower(next)]!, 0)); // a half, a quarter
+        } else if ((word === 'a' || word === 'an') && fractionWords[nextWord] !== undefined && !nextWord.endsWith('s')) {
+            merged.push(make(t, next!, fractionWords[nextWord]!, 0)); // a half, a quarter
             i += 1;
-        } else if (whole !== undefined && fractionWords[lower(next)] !== undefined) {
-            merged.push(make(t, next!, whole * fractionWords[lower(next)]!, 0)); // three quarters
+        } else if (whole !== undefined && fractionWords[nextWord] !== undefined) {
+            merged.push(make(t, next!, whole * fractionWords[nextWord]!, 0)); // three quarters
             i += 1;
         } else if (whole !== undefined) {
             merged.push(make(t, t, whole, 0)); // two
-        } else if (lower(t) === 'half') {
+        } else if (word === 'half') {
             merged.push(make(t, t, 0.5, 0)); // half an inch
-        } else if (t.kind === 'number' && t.number !== undefined && scales[lower(next)] !== undefined && next!.spaceBefore) {
-            merged.push(make(t, next!, t.number.value * scales[lower(next)]!, t.number.sigFigs)); // 332.5 million
+        } else if (t.kind === 'number' && t.number !== undefined && scales[nextWord] !== undefined && next!.spaceBefore) {
+            merged.push(make(t, next!, t.number.value * scales[nextWord]!, t.number.sigFigs)); // 332.5 million
             i += 1;
         } else {
             merged.push(t);
@@ -378,9 +390,8 @@ function combineNumberWords(text: string, tokens: Token[]): Token[] {
         }
         // a scale word after a number word: two hundred, two hundred thousand
         let last = merged[merged.length - 1]!;
-        while (scales[lower(tokens[i + 1])] !== undefined && tokens[i + 1]!.spaceBefore) {
-            const scale = tokens[i + 1]!;
-            last = make(last, scale, last.number!.value * scales[lower(scale)]!, last.number!.sigFigs);
+        for (let scale = scales[wordText(tokens[i + 1])]; scale !== undefined && tokens[i + 1]!.spaceBefore; scale = scales[wordText(tokens[i + 1])]) {
+            last = make(last, tokens[i + 1]!, last.number!.value * scale, last.number!.sigFigs);
             merged[merged.length - 1] = last;
             i += 1;
         }
@@ -393,12 +404,9 @@ function combineAndAHalf(text: string, tokens: Token[]): Token[] {
     const merged: Token[] = [];
     for (let i = 0; i < tokens.length; i++) {
         const [t, and, fraction] = [tokens[i]!, tokens[i + 1], tokens[i + 2]];
-        if (t.kind === 'number' && Number.isInteger(t.number!.value) && lower(and) === 'and'
+        if (t.kind === 'number' && Number.isInteger(t.number!.value) && wordText(and) === 'and'
             && fraction?.kind === 'number' && /^an? /i.test(fraction.text) && fraction.number!.value < 1) {
-            merged.push({
-                kind: 'number', text: text.slice(t.span.start, fraction.span.end), span: { start: t.span.start, end: fraction.span.end },
-                spaceBefore: t.spaceBefore, number: { value: t.number!.value + fraction.number!.value, sigFigs: 0 },
-            });
+            merged.push(numberToken(text, t, fraction, t.number!.value + fraction.number!.value, 0));
             i += 2;
         } else {
             merged.push(t);
@@ -412,16 +420,11 @@ function combineAndAHalf(text: string, tokens: Token[]): Token[] {
 /** Merge units written as several tokens: °F, ° F, degrees F, deg Fahrenheit, fl oz, fl. oz, fluid ounces, ′′; and sq. or cu. with its dot */
 function combineUnitPhrases(text: string, tokens: Token[]): Token[] {
     const merged: Token[] = [];
-    const make = (from: Token, to: Token, kind: TokenKind): Token => ({
-        kind,
-        text: text.slice(from.span.start, to.span.end),
-        span: { start: from.span.start, end: to.span.end },
-        spaceBefore: from.spaceBefore,
-    });
+    const make = (from: Token, to: Token, kind: TokenKind) => joinTokens(text, from, to, kind);
     for (let i = 0; i < tokens.length; i++) {
         const t = tokens[i]!;
         const next = tokens[i + 1];
-        const word = t.kind === 'word' ? t.text.toLowerCase() : '';
+        const word = wordText(t);
         // a dot glued to an abbreviation: fl. oz, sq. ft
         const dotted = next?.kind === 'punctuation' && next.text === '.' && !next.spaceBefore;
         const afterAbbreviation = dotted ? tokens[i + 2] : next;
@@ -464,7 +467,8 @@ function classifyUnitsAndKeywords(tokens: Token[]): Token[] {
             continue;
         }
         const word = t.text.toLowerCase();
-        const powered = /^(\p{L}+)([²³23])$/u.exec(word); // ft², in³, ft2
+        // ft², in³, ft2: only a word that ends in a power can be one
+        const powered = '²³23'.includes(word.at(-1)!) ? /^(\p{L}+)([²³23])$/u.exec(word) : null;
         const base = powered?.[1] ?? '';
         if (unitWords[word] !== undefined) {
             t.kind = 'unit';

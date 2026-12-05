@@ -5,7 +5,9 @@
 import { insertionsFor } from '../../engine/src/index.ts';
 import { unicodeFractions } from '../../engine/src/tokenizer.ts';
 import type { Insertion, Options } from '../../engine/src/types.ts';
-import { applyToBlock, type Block, blockOf, excludedSelector, hiddenInline, textBlocks, valueTag } from './blocks.ts';
+import {
+    applyToBlock, type Block, blockOf, ELEMENT_NODE, excludedSelector, hiddenInline, isInline, TEXT_NODE, textBlocks, valueTag,
+} from './blocks.ts';
 
 /** Blocks without a digit or a number word cannot hold a quantity; skipping them keeps long pages fast */
 const mayHoldQuantity = new RegExp(
@@ -86,17 +88,20 @@ function neighbourCells(block: Block): [string, string] {
 export function conversionParts(root: Element, maxChars: number): Element[] {
     const parts: Element[] = [];
     const split = (el: Element) => {
+        if ((el.textContent?.length ?? 0) <= maxChars) {
+            parts.push(el);
+            return;
+        }
         // the children with text; comments, white space and elements without text (the <link> and <meta> between
         // Wikipedia's paragraphs, or a <span> with only a <style> inside) neither join nor separate anything.
         // A hidden inline element is skipped, as the reader does (it checks the elements inside a part, but not the
         // part itself).
-        const children = [...el.childNodes]
-            .filter(child => (child.nodeType === 1 || child.nodeType === 3) && hasText(child))
-            .filter(child => child.nodeType === 3 || blockOf(child) === child || !hiddenInline(child as Element));
-        const inline = children.map(child => child.nodeType === 3 || blockOf(child) !== child);
+        const children = [...el.childNodes].filter(child => child.nodeType === TEXT_NODE ? hasText(child)
+            : child.nodeType === ELEMENT_NODE && hasText(child) && !(isInline(child as Element) && hiddenInline(child as Element)));
+        const inline = children.map(child => child.nodeType === TEXT_NODE || isInline(child as Element));
         const separate = children.length > 0
-            && children.every((child, i) => child.nodeType === 1 && !(inline[i] && inline[i - 1]));
-        if ((el.textContent?.length ?? 0) <= maxChars || !separate) {
+            && children.every((child, i) => child.nodeType === ELEMENT_NODE && !(inline[i] && inline[i - 1]));
+        if (!separate) {
             parts.push(el);
             return;
         }
@@ -114,8 +119,8 @@ function hasText(node: Node): boolean {
     if (node.textContent?.trim() === '') {
         return false;
     }
-    return node.nodeType !== 1 || [...node.childNodes].some(child => child.nodeType === 3 ? child.textContent?.trim() !== ''
-        : child.nodeType === 1 && !(child as Element).matches(excludedSelector));
+    return node.nodeType !== ELEMENT_NODE || [...node.childNodes].some(child => child.nodeType === TEXT_NODE ? child.textContent?.trim() !== ''
+        : child.nodeType === ELEMENT_NODE && !(child as Element).matches(excludedSelector));
 }
 
 /** Convert the values with a label such as “US cups” again with other options: remove them, then convert their blocks.

@@ -106,7 +106,14 @@ document.addEventListener('click', event => {
 function convertPending(): void {
     scheduled = false;
     // an element inside another pending one is converted with it
-    const roots = [...pending].filter(el => ![...pending].some(other => other !== el && other.contains(el)));
+    const roots = [...pending].filter(el => {
+        for (let up = el.parentElement; up !== null; up = up.parentElement) {
+            if (pending.has(up)) {
+                return false;
+            }
+        }
+        return true;
+    });
     pending.clear();
     convertQuietly(roots);
 }

@@ -26,9 +26,7 @@ export type TokenKind =
     | 'open'        // ( [
     | 'close'       // ) ]
     | 'quote'       // ' ’ ‘ " “ ” (feet, inches or a quotation mark: decided by the context rules)
-    | 'punctuation' // . , : ; ! ? and other symbols
-    | 'break'       // a boundary inside a block, such as <br>; no expression crosses it
-    | 'marker';     // a metric value that is already on the page, or that Metricate inserted
+    | 'punctuation'; // . , : ; ! ? and other symbols
 
 export interface Token {
     kind: TokenKind;
@@ -98,7 +96,8 @@ export type Shape =
 
 export interface QuantityValue {
     number: ParsedNumber;
-    span: Span;
+    /** Index of the number's token */
+    token: number;
 }
 
 /** What the parser could not settle about a quantity; the context rules check each with evidence */

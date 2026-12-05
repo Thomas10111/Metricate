@@ -30,7 +30,7 @@ describe('rounding: at most 1 % error, at least 2 digits, at least the source di
 test('a temperature difference follows the 1 % rule, without the offset', async () => {
     const { convert } = await import('../src/converter.ts');
     const q = {
-        shape: 'value' as const, values: [{ number: { value: 15, sigFigs: 2 }, span: { start: 0, end: 2 } }],
+        shape: 'value' as const, values: [{ number: { value: 15, sigFigs: 2 }, token: 0 }],
         unit: [{ unit: 'fahrenheit' as const, power: 1 }], dimension: 'temperatureDifference' as const,
         span: { start: 0, end: 5 }, tokens: { first: 0, last: 1 }, doubts: [],
     };

@@ -1,19 +1,22 @@
 // Context rules (docs/DESIGN.md, Context rules): each rule looks at one
 // candidate quantity and the tokens around it, and keeps it, rejects it, or
 // changes it (a temperature becomes a temperature difference; a doubt is
-// settled). Rules see only tokens, never re-read the text, and do not depend
-// on each other's order. They run before selectQuantities, so a rejected
-// candidate leaves room for a shorter one.
+// settled). Rules see only tokens, never re-read the text, and hardly depend
+// on each other's order (signWord runs after temperatureDifference, so
+// “minus 20 °F above zero” stays negative). They run before selectQuantities,
+// so a rejected candidate leaves room for a shorter one.
 //
 // The three doubt rules run only on candidates with that doubt. A candidate
 // whose doubts are not all settled is dropped: when in doubt, convert nothing.
 
 import {
     approximateWords, differenceAfter, differenceBefore, differenceFillers, differenceNouns, differenceVerbs, dimensionWords,
-    elisionWords, functionWords, harmfulJoinedWords, metricWords,
+    elisionWords, energyUnitWords, functionWords, harmfulJoinedWords, metricWords, ovenWords, pressureWords, wordsBeforeBracket,
 } from './context-words.ts';
 import { afterSizeSeparator } from './parser.ts';
+import { glued, isHyphen, isKeyword, isPair, isTimes, looksLikeYear } from './tokens.ts';
 import type { Doubt, Quantity, Token } from './types.ts';
+import { degreeSigns, degreeWords, footQuotes, inchQuotes } from './units.ts';
 
 /** A rejection that applies to the whole expression: every candidate overlapping this one is rejected too.
  *  “65 mph to 75 mph (105 to 120 km/h)” must not leave “65 mph” to be converted, nor “D-5'.5"” leave “.5"”. */
@@ -27,14 +30,11 @@ interface Rule {
 
 const lower = (t: Token | undefined): string => t?.text.toLowerCase() ?? '';
 const isWord = (t: Token | undefined): boolean => t?.kind === 'word' || t?.kind === 'keyword' || t?.kind === 'unit';
-const glued = (t: Token | undefined): boolean => t !== undefined && !t.spaceBefore;
-const isHyphen = (t: Token | undefined): boolean => t?.kind === 'dash' && '-‐‑'.includes(t.text);
+const isDegreeSign = (t: Token | undefined): boolean => t?.kind === 'punctuation' && degreeSigns.has(t.text);
 const settle = (q: Quantity, doubt: Doubt): Quantity => ({ ...q, doubts: q.doubts.filter(d => d !== doubt) });
 
-/** Index of the token of the first value */
-function firstValueIndex(q: Quantity, tokens: Token[]): number {
-    return tokens.findIndex(t => t.span.start === q.values[0]!.span.start);
-}
+/** Index of the token of the first value; differs from q.tokens.first in “between 5 and 10 ft” */
+const firstValueIndex = (q: Quantity): number => q.values[0]!.token;
 
 // ---- Rules for every quantity ----
 
@@ -43,7 +43,7 @@ function firstValueIndex(q: Quantity, tokens: Token[]): number {
 const nameBeforeNumber: Rule = {
     name: 'name before the number',
     apply(q, tokens) {
-        const k = firstValueIndex(q, tokens);
+        const k = firstValueIndex(q);
         const name = isHyphen(tokens[k - 1]) && glued(tokens[k - 1]) && glued(tokens[k]) && tokens[k - 2]?.kind === 'word';
         const continuation = glued(tokens[k]) && (tokens[k - 1]?.kind === 'quote' || tokens[k - 1]?.kind === 'unit') && tokens[k - 2]?.kind === 'number';
         // Four Mile Trail, Seven Mile Bridge: a number word and a unit, both capitalized
@@ -53,7 +53,7 @@ const nameBeforeNumber: Rule = {
         }
         // kW⋅h/100 mi: the “per” part of a unit; 181⁄2 ft: the end of a fraction glued to a whole number
         // but not after other words: 3 Years/36,000 Miles, Cost/100 Miles
-        const unitBefore = tokens[k - 2]?.unit !== undefined || isMetricUnitAt(tokens, k - 2) || /^(?:h|hr|hour|kwh|wh)$/i.test(tokens[k - 2]?.text ?? '');
+        const unitBefore = tokens[k - 2]?.unit !== undefined || isMetricUnitAt(tokens, k - 2) || energyUnitWords.has(lower(tokens[k - 2]));
         const afterSlash = (tokens[k - 1]?.kind === 'slash' || '⁄∕'.includes(tokens[k - 1]?.text || 'x')) && glued(tokens[k - 1]) && glued(tokens[k])
             && (unitBefore || tokens[k - 2]?.kind === 'number');
         // only this candidate: the whole expression it continues (5'10", 6′2″) is a candidate of its own
@@ -65,7 +65,7 @@ const nameBeforeNumber: Rule = {
 const currencyBeforeNumber: Rule = {
     name: 'currency before the number',
     apply(q, tokens) {
-        return tokens[firstValueIndex(q, tokens) - 1]?.kind === 'currency' ? null : q;
+        return tokens[firstValueIndex(q) - 1]?.kind === 'currency' ? null : q;
     },
 };
 
@@ -73,9 +73,10 @@ const currencyBeforeNumber: Rule = {
 const arcminutes: Rule = {
     name: 'arcminutes',
     apply(q, tokens) {
-        const k = firstValueIndex(q, tokens);
-        const afterDegrees = tokens[k - 1]?.kind === 'punctuation' && '°º'.includes(tokens[k - 1]!.text) && tokens[k - 2]?.kind === 'number';
-        const footSign = q.unit[0]?.unit === 'foot' && ["′", "'", '’'].includes(tokens[k + 1]?.text ?? '');
+        const k = firstValueIndex(q);
+        const afterDegrees = isDegreeSign(tokens[k - 1]) && tokens[k - 2]?.kind === 'number';
+        const sign = tokens[k + 1]?.text ?? '';
+        const footSign = q.unit[0]?.unit === 'foot' && (sign === '′' || footQuotes.has(sign));
         return afterDegrees && footSign ? null : q;
     },
 };
@@ -107,7 +108,7 @@ const metricAlreadyGiven: Rule = {
             k++;
         }
         // inside a bracket, also a semicolon or comma: 90 nmi (100 mi; 170 km)
-        const inBracket = tokens[firstValueIndex(q, tokens) - 1]?.kind === 'open' && (tokens[k]?.text === ';' || tokens[k]?.text === ',');
+        const inBracket = tokens[firstValueIndex(q) - 1]?.kind === 'open' && (tokens[k]?.text === ';' || tokens[k]?.text === ',');
         if (opens || inBracket || lower(tokens[k]) === 'or') {
             k++;
             while (approximateWords.has(lower(tokens[k])) || ['~', '≈', '.'].includes(tokens[k]?.text ?? '')) {
@@ -123,7 +124,7 @@ const metricAlreadyGiven: Rule = {
                 }
             }
         }
-        return metricBefore(tokens, firstValueIndex(q, tokens)) ? rejectExpression : q;
+        return metricBefore(tokens, firstValueIndex(q)) ? rejectExpression : q;
     },
 };
 
@@ -134,7 +135,7 @@ function metricBefore(tokens: Token[], f: number): boolean {
     // the start of a range whose end is the value at f: (23,000 and| 28,200 ft), (0.4 in to| 4,900 ft)
     for (;;) {
         let j = f - 1;
-        const connector = tokens[j]?.kind === 'dash' || (tokens[j]?.kind === 'keyword' && ['to', 'and'].includes(tokens[j]!.keyword!));
+        const connector = tokens[j]?.kind === 'dash' || isKeyword(tokens[j], 'to') || isKeyword(tokens[j], 'and');
         if (!connector) {
             break;
         }
@@ -181,7 +182,7 @@ function metricBefore(tokens: Token[], f: number): boolean {
         }
         const between = tokens.slice(n + 1, end);
         const unit = between.some((_, i) => isMetricUnitAt(tokens, n + 1 + i));
-        const plain = between.every(t => isWord(t) || t.kind === 'slash' || isHyphen(t) || (t.kind === 'punctuation' && '°º'.includes(t.text)));
+        const plain = between.every(t => isWord(t) || t.kind === 'slash' || isHyphen(t) || isDegreeSign(t));
         // a comma only inside a bracket: (6,382.3 km, 3,965.8 mi), not “we walked 3 km, 2 miles of it uphill”
         const commaAllowed = !comma || tokens[n - 1]?.kind === 'open';
         return between.length > 0 && unit && plain && commaAllowed;
@@ -198,9 +199,6 @@ function startsWithMetric(tokens: Token[], end: number): boolean {
     return tokens.slice(1, end).every(t => isWord(t) || t.text === ',' || isHyphen(t));
 }
 
-/** Words that can stand between a value and the bracket with its metric value */
-const wordsBeforeBracket = new Set(['square', 'high', 'tall', 'wide', 'long', 'deep', 'thick', 'across']);
-
 /** A token that can continue an imperial expression such as 2 ft| 7 in: a number, a unit, a quote.
  *  Not “and”: in “5 ft and 10 lbs (4.5 kg)” the bracket belongs to the pounds only. */
 function continuesExpression(t: Token | undefined): boolean {
@@ -210,8 +208,9 @@ function continuesExpression(t: Token | undefined): boolean {
 /** After a number in a bracket: more numbers of a range or size (1 to 1.5 m, 0.6 x 1.2 m, 4.0 by 1.5 m), then the index of the unit */
 function skipMetricNumbers(tokens: Token[], k: number): number {
     let j = k + 1;
-    while ((tokens[j]?.kind === 'dash' || tokens[j]?.kind === 'times' || tokens[j]?.kind === 'slash'
-        || (tokens[j]?.kind === 'keyword' && ['to', 'x', 'and', 'by'].includes(tokens[j]!.keyword!))) && tokens[j + 1]?.kind === 'number') {
+    const joins = (t: Token | undefined) =>
+        t?.kind === 'dash' || t?.kind === 'slash' || isTimes(t) || isKeyword(t, 'to') || isKeyword(t, 'and') || isKeyword(t, 'by');
+    while (joins(tokens[j]) && tokens[j + 1]?.kind === 'number') {
         j += 2;
     }
     return j;
@@ -223,17 +222,17 @@ function isMetricUnitAt(tokens: Token[], k: number): boolean {
     if (isHyphen(tokens[j]) && glued(tokens[j])) {
         j++; // 2,000-metre
     }
-    if (tokens[j]?.kind === 'keyword' && (tokens[j]!.keyword === 'square' || tokens[j]!.keyword === 'cubic')) {
+    if (isKeyword(tokens[j], 'square') || isKeyword(tokens[j], 'cubic')) {
         j++; // three million cubic meters
     }
     const t = tokens[j];
     if (t === undefined) {
         return false;
     }
-    if (t.kind === 'punctuation' && '°º'.includes(t.text) && tokens[j + 1]?.text === 'C') {
+    if (isDegreeSign(t) && tokens[j + 1]?.text === 'C') {
         return true; // °C
     }
-    if (/^deg(?:rees?)?$/i.test(t.text) && /^(?:C|celsius)$/i.test(tokens[j + 1]?.text ?? '')) {
+    if (degreeWords.has(lower(t)) && /^(?:C|celsius)$/i.test(tokens[j + 1]?.text ?? '')) {
         return true; // 175 degrees C
     }
     if (t.text === 'C') {
@@ -282,7 +281,7 @@ const temperatureDifference: Rule = {
                 span: { ...q.span, end: zero.span.end },
             };
         }
-        const f = firstValueIndex(q, tokens);
+        const f = firstValueIndex(q);
         let k = f - 1;
         while (differenceFillers.has(lower(tokens[k]))) {
             k--;
@@ -312,8 +311,7 @@ const quoteAsUnit: Rule = {
                 continue;
             }
             const number = tokens[k - 1]!.number!;
-            const isDouble = '"”“'.includes(t.text);
-            if (isDouble && Number.isInteger(number.value) && number.value >= 1000) {
+            if (inchQuotes.has(t.text) && Number.isInteger(number.value) && number.value >= 1000) {
                 return null; // NY 10118", its 1931 "gold medal"
             }
             if (t.spaceBefore && isWord(tokens[k + 1]) && glued(tokens[k + 1])) {
@@ -371,7 +369,7 @@ function opensQuotation(tokens: Token[], j: number): boolean {
     if (s.text === '‘') {
         // ‘90s, class of ‘99: a shortened year, unless it is a quoted number (‘15’) or size (‘30 x 40’)
         const year = next.kind === 'number' && /^\d{2}$/.test(next.text)
-            && !(tokens[j + 2]?.kind === 'quote' && glued(tokens[j + 2])) && !(tokens[j + 2]?.kind === 'keyword' && tokens[j + 2]!.keyword === 'x');
+            && !(tokens[j + 2]?.kind === 'quote' && glued(tokens[j + 2])) && !isKeyword(tokens[j + 2], 'x');
         return !year && !elisionWords.has(lower(next));
     }
     if (s.text === '“') {
@@ -388,15 +386,11 @@ function belowOrAboveZero(tokens: Token[], k: number): boolean {
     return (word === 'below' || word === 'above') && lower(tokens[k + 2]) === 'zero';
 }
 
-/** Words before a barometer reading in inches of mercury */
-const pressureWords = new Set(['pressure', 'barometer', 'barometric']);
-
 /** A glued F is a temperature after “at”, “preheat” or “oven”, and after “to” that follows one of them:
  *  roasting at 325F, preheat oven to 350F; not “the 777F” or “upgraded to 747F” */
 function ovenBefore(tokens: Token[], k: number): boolean {
-    const lead = ['preheat', 'preheated', 'oven'];
     const word = lower(tokens[k - 1]);
-    return word === 'at' || lead.includes(word) || (word === 'to' && lead.includes(lower(tokens[k - 2])));
+    return word === 'at' || ovenWords.has(word) || (word === 'to' && ovenWords.has(lower(tokens[k - 2])));
 }
 
 /** “in”, “stone”, “F” are units only with evidence for it (docs/DESIGN.md) */
@@ -414,45 +408,49 @@ const possibleUnitEvidence: Rule = {
         if (unitToken === undefined) {
             return q;
         }
-        const number = tokens[firstValueIndex(q, tokens)]!;
+        const f = firstValueIndex(q);
+        const number = tokens[f]!;
         const next = tokens[u + 1];
+        const fahrenheit = unitToken.unit === 'fahrenheit';
+        const inch = unitToken.unit === 'inch';
+        const oven = fahrenheit && ovenBefore(tokens, f);
 
         // evidence against
-        if (unitToken.unit === 'fahrenheit'
-            && ((!unitToken.spaceBefore && !ovenBefore(tokens, firstValueIndex(q, tokens)))
-                || (isHyphen(tokens[firstValueIndex(q, tokens) - 1]) && glued(number))
+        if (fahrenheit
+            && ((!unitToken.spaceBefore && !oven)
+                || (isHyphen(tokens[f - 1]) && glued(number))
                 || (next !== undefined && glued(next) && (next.kind === 'dash' || isWord(next))))) {
             return null; // a lone F only as in “212 F” or “roasting at 325F”: not 747-200F, 747-8F or F-BPVJ
         }
-        if (unitToken.unit === 'inch' && tokens.slice(Math.max(0, u - 4), u).some(t => pressureWords.has(lower(t)))) {
+        if (inch && tokens.slice(Math.max(0, u - 4), u).some(t => pressureWords.has(lower(t)))) {
             return null; // Pressure 30.23 in: inches of mercury, not a length
         }
-        if (next?.kind === 'number' || (unitToken.unit === 'inch' && isHyphen(next) && glued(next) && tokens[u + 2]?.kind === 'number' && glued(tokens[u + 2]))) {
+        if (next?.kind === 'number' || (inch && isHyphen(next) && glued(next) && tokens[u + 2]?.kind === 'number' && glued(tokens[u + 2]))) {
             return null; // 1 in 10; a 2-in-1 laptop
         }
-        if (isWord(next) && glued(next) === false && functionWords.has(lower(next)) && !(unitToken.unit === 'fahrenheit' && ovenBefore(tokens, firstValueIndex(q, tokens)))) {
+        if (isWord(next) && !glued(next) && functionWords.has(lower(next)) && !oven) {
             return null; // in the, in my; but bake at 350F for 10 minutes
         }
         if (next?.kind === 'word' && /^\p{Lu}\p{Ll}/u.test(next.text)) {
             return null; // in Ohio
         }
-        if (q.shape === 'value' && Number.isInteger(number.number!.value) && number.number!.value >= 1000 && number.number!.value <= 2100) {
+        if (q.shape === 'value' && looksLikeYear(number.number!.value)) {
             return null; // 1948 in: a year
         }
 
         // evidence for
         const before = tokens[u - 1];
-        const article = tokens[firstValueIndex(q, tokens) - 1];
+        const article = tokens[f - 1];
         const evidence =
             q.shape === 'size'
             || (isHyphen(before) && glued(before)) // 10-in
             || /[./¼½¾⅛⅜⅝⅞]/.test(number.text) // 12.3 in, 31 1/8 in
             || next === undefined || next.kind === 'punctuation' || next.kind === 'close' || next.kind === 'open' || next.kind === 'quote'
-            || next.kind === 'times' || (next.kind === 'keyword' && next.keyword === 'x') || (isHyphen(next) && glued(next))
+            || isTimes(next) || (isHyphen(next) && glued(next))
             || dimensionWords.has(lower(next))
-            || (unitToken.unit === 'fahrenheit' && ovenBefore(tokens, firstValueIndex(q, tokens))) // bake at 350F for
-            || (unitToken.unit === 'fahrenheit' && belowOrAboveZero(tokens, u)) // 30 F below zero
-            || (unitToken.unit === 'inch' && /^an?$/i.test(article?.text ?? '') && next.kind === 'word'); // a 55 in TV, but not a 10 stone wall
+            || oven // bake at 350F for
+            || (fahrenheit && belowOrAboveZero(tokens, u)) // 30 F below zero
+            || (inch && /^an?$/i.test(article?.text ?? '') && next.kind === 'word'); // a 55 in TV, but not a 10 stone wall
         return evidence ? settle(q, 'possibleUnit') : null;
     },
 };
@@ -465,8 +463,7 @@ const joinedWord: Rule = {
             return q;
         }
         // the unit is the first token with a unit after the last number; check only the words joined after it
-        const lastNumber = tokens.findIndex(t => t.span.start === q.values[q.values.length - 1]!.span.start);
-        let unit = lastNumber + 1;
+        let unit = q.values.at(-1)!.token + 1;
         while (unit <= q.tokens.last && tokens[unit]!.unit === undefined) {
             unit++;
         }
@@ -494,13 +491,13 @@ const multipliedUnit: Rule = {
 const signWord: Rule = {
     name: 'sign written as a word',
     apply(q, tokens) {
-        const k = firstValueIndex(q, tokens);
+        const k = firstValueIndex(q);
         const word = lower(tokens[k - 1]);
         if ((word !== 'minus' && word !== 'negative') || tokens[k - 2]?.kind === 'number') {
             return q;
         }
         // minus 5 ft 10 in is −(5 ft 10 in): both parts of the pair are negative
-        const pair = q.shape === 'feetAndInches' || q.shape === 'poundsAndOunces';
+        const pair = isPair(q.shape);
         const negative = (v: Quantity['values'][number]) => ({ ...v, number: { ...v.number, value: -Math.abs(v.number.value) } });
         const [first, ...rest] = q.values;
         return { ...q, values: [negative(first!), ...(pair ? rest.map(negative) : rest)] };

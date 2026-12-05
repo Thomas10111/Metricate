@@ -2,7 +2,7 @@
 // runs in the add-on and in Node alike.
 //
 // Pipeline (docs/DESIGN.md): tokenize → parse quantities → apply context rules
-// → convert → format and place. Each stage gets its own module as it is built.
+// → convert → format and place, each stage in its own module.
 
 import type { Conversion, Insertion, Options, Quantity } from './types.ts';
 import { applyContextRules } from './context.ts';
@@ -21,14 +21,14 @@ export const defaultOptions: Options = {
 };
 
 /** Find the quantities in a block of text: tokenize, parse every candidate, apply the context rules, select the longest */
-export function findQuantities(text: string, _options: Options = defaultOptions): Quantity[] {
+export function findQuantities(text: string): Quantity[] {
     const tokens = tokenize(text);
     return selectQuantities(applyContextRules(parseQuantities(tokens), tokens));
 }
 
 /** Convert the quantities in a block of text: where each metric value goes, and its numbers and unit */
 export function conversionsFor(text: string, options: Options = defaultOptions): Conversion[] {
-    return findQuantities(text, options)
+    return findQuantities(text)
         .flatMap(q => {
             const metric = convert(q, options);
             return metric === null ? [] : [{ at: q.span.end, metric }];
