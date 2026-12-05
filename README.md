@@ -4,7 +4,7 @@ A Firefox add-on that adds metric values next to US customary and imperial
 units on web pages: "a 14- to 16-mile hike" becomes "a 14- to 16-mile
 (22.5 to 26 km) hike".
 
-Status: in testing before the first release. The design is in
+Status: version 1.0.0, submitted to addons.mozilla.org. The design is in
 [docs/DESIGN.md](docs/DESIGN.md).
 
 ![A recipe with metric values next to cups, ounces and °F](docs/screenshots/1-recipe.png)
@@ -230,10 +230,22 @@ For a temporary install, open `about:debugging` in Firefox, choose
 **This Firefox**, then **Load Temporary Add-on**, and pick
 `extension/manifest.json` after `npm run build`.
 
-## Signing
+## Publishing on addons.mozilla.org
 
-Release Firefox keeps only add-ons signed by Mozilla. Metricate is signed as
-an unlisted add-on with its own ID, `metricate@thomas10111`:
+1. Raise `version` in `extension/manifest.json` and `package.json`,
+   and commit.
+2. `npm run package` runs the tests, the type check and both linters, then
+   writes the add-on package to `web-ext-artifacts/metricate-<version>.zip`.
+3. `npm run source` writes the source zip.
+4. In the AMO developer hub, submit a new version "On this site", upload
+   the package, answer yes to the source code question and upload the source
+   zip. The listing text and the notes to the reviewer are in
+   [docs/AMO-LISTING.md](docs/AMO-LISTING.md).
+
+## Signing a test build
+
+Release Firefox keeps only add-ons signed by Mozilla. A test build is signed
+as an unlisted add-on with the same ID, `metricate@thomas10111`:
 
 1. Raise `version` in `extension/manifest.json` and `package.json`.
    Mozilla signs each version only once.

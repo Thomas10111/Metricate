@@ -1,6 +1,6 @@
 {
   "name": "metricate",
-  "version": "0.2.9",
+  "version": "1.0.0",
   "private": true,
   "license": "MIT",
   "description": "Adds metric values next to US customary and imperial units on web pages",
@@ -11,6 +11,7 @@
     "build": "esbuild extension/src/contentscript.ts --bundle --format=iife --target=firefox142 --outfile=extension/dist/contentscript.js",
     "lint": "eslint . && npm run build && web-ext lint --config web-ext-config.mjs",
     "source": "git archive --format=zip --output web-ext-artifacts/metricate-source.zip HEAD",
+    "package": "npm test && npm run typecheck && npm run lint && web-ext build --config web-ext-config.mjs --overwrite-dest",
     "sign": "npm test && npm run typecheck && npm run lint && web-ext sign --config web-ext-config.mjs"
   },
   "devDependencies": {
