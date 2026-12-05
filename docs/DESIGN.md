@@ -335,6 +335,12 @@ without readable text (`<link>`, `<meta>`, a `<span>` with only a `<style>`
 inside) are ignored. Text directly in the element, or two inline elements
 in a row, keep it whole.
 
+The parts wait in a queue (`PartQueue`) that holds each part at most once,
+so a page that keeps changing (a clock, a ticker) cannot make it grow.
+Content the page adds or changes later goes before the parts still
+waiting, because it is usually what the reader is looking at. If splitting
+fails, the error is logged and the root is converted whole.
+
 Measured in Firefox on 2026-12-04, the longest freeze went from 2.4 s to
 under 0.1 s on the Wikipedia article "United States" (240,000 characters),
 and from 1.7 s to 0.04 s on Moby-Dick (1.2 million characters).

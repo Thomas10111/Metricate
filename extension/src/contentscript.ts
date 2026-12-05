@@ -4,8 +4,8 @@
 // in the engine; reading and writing the page is in blocks.ts and page.ts.
 
 import { defaultOptions } from '../../engine/src/index.ts';
-import { blockOf, blockToReconvert, valueTag } from './blocks.ts';
-import { conversionParts, convertElement, reconvertLabelled } from './page.ts';
+import { blockToReconvert, valueTag } from './blocks.ts';
+import { conversionParts, convertElement, PartQueue, reconvertLabelled } from './page.ts';
 
 /** Gallons, pints and mpg are imperial on .uk sites and US elsewhere; cups are US everywhere, because British
  *  recipes hardly use cups. A click on a label then chooses one system for everything on the page. */
@@ -17,14 +17,9 @@ let scheduled = false;
 
 const observer = new MutationObserver(mutations => {
     for (const m of mutations) {
-        if (m.type === 'characterData') {
-            const block = blockOf(m.target);
+        for (const node of m.type === 'characterData' ? [m.target] : m.addedNodes) {
+            const block = blockToReconvert(node);
             if (block !== null) pending.add(block);
-        } else {
-            for (const node of m.addedNodes) {
-                const block = blockToReconvert(node);
-                if (block !== null) pending.add(block);
-            }
         }
     }
     if (pending.size > 0 && !scheduled) {
@@ -50,19 +45,18 @@ function quietly(change: () => void): void {
     }
 }
 
-/** Parts of the page waiting to be converted, in document order */
-const queue: Element[] = [];
+/** Parts of the page waiting to be converted */
+const queue = new PartQueue();
 let running = false;
 /** A part this long takes a few milliseconds; a slice of the queue at most about sliceMs, then the page gets its turn */
 const partChars = 5000;
 const sliceMs = 30;
 
 /** Convert roots in slices: the first slice now, the rest after the page has had a turn, so a long page never
- *  freezes for long. Converting a part twice changes nothing, so a part that the watcher adds again does no harm. */
-function convertQuietly(roots: Iterable<Element>): void {
-    for (const root of roots) {
-        queue.push(...conversionParts(root, partChars));
-    }
+ *  freezes for long. Content the page changed (first) goes before the rest of the page still waiting, since it is
+ *  usually what the reader is looking at. Converting a part twice changes nothing, so overlapping parts do no harm. */
+function convertQuietly(roots: Iterable<Element>, first = false): void {
+    queue.add([...roots].flatMap(root => conversionParts(root, partChars)), first);
     if (!running) {
         running = true;
         convertSlice();
@@ -72,14 +66,14 @@ function convertQuietly(roots: Iterable<Element>): void {
 function convertSlice(): void {
     const start = performance.now();
     quietly(() => {
-        while (queue.length > 0 && performance.now() - start < sliceMs) {
-            const part = queue.shift()!;
+        while (queue.size > 0 && performance.now() - start < sliceMs) {
+            const part = queue.take()!;
             if (part.isConnected) {
                 convertElement(part, options);
             }
         }
     });
-    if (queue.length > 0) {
+    if (queue.size > 0) {
         setTimeout(convertSlice, 0);
     } else {
         running = false;
@@ -115,7 +109,7 @@ function convertPending(): void {
         return true;
     });
     pending.clear();
-    convertQuietly(roots);
+    convertQuietly(roots, true);
 }
 
 if (document.body !== null) { // XML and SVG documents have no body

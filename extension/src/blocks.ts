@@ -179,7 +179,7 @@ export function blockOf(node: Node): Element | null {
 
 /** What to convert again when the page adds a node: the block it belongs to, so a value split across it, or a metric
  *  value already given next to it, is seen. But an added element with blocks inside (a card in a feed) is converted
- *  on its own, and an added inline element never makes the whole <body> pending. */
+ *  on its own, and an added inline element, or text changing in one (a clock), never makes the whole <body> pending. */
 export function blockToReconvert(node: Node): Element | null {
     if (node.nodeType !== TEXT_NODE && node.nodeType !== ELEMENT_NODE) {
         return null;
@@ -189,10 +189,16 @@ export function blockToReconvert(node: Node): Element | null {
         if (!isInline(el) || hasBlockInside(el)) {
             return el;
         }
-        const block = blockOf(el);
-        return block === null || block === el.ownerDocument.body || block === el.ownerDocument.documentElement ? el : block;
+        return blockOrSelf(el);
     }
-    return blockOf(node);
+    const parent = node.parentElement;
+    return parent === null || !isInline(parent) ? parent : blockOrSelf(parent);
+}
+
+/** The block of an inline element, or the element itself when that block is the whole page */
+function blockOrSelf(el: Element): Element {
+    const block = blockOf(el);
+    return block === null || block === el.ownerDocument.body || block === el.ownerDocument.documentElement ? el : block;
 }
 
 /** Whether an element has a block element inside; stops at the first, since a feed card can be large */

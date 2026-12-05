@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom';
 import { defaultOptions, insertionsFor } from '../../engine/src/index.ts';
 import type { Options } from '../../engine/src/types.ts';
 import { blockToReconvert, textBlocks } from '../src/blocks.ts';
-import { conversionParts, convertElement, reconvertLabelled } from '../src/page.ts';
+import { conversionParts, convertElement, PartQueue, reconvertLabelled } from '../src/page.ts';
 
 /** innerHTML writes the no-break space before the unit as &nbsp; */
 const NBSP = '&nbsp;';
@@ -67,6 +67,12 @@ describe('what the watcher converts again', () => {
         doc.body.append(tip);
         assert.equal(blockToReconvert(tip), tip);
     });
+    test('text changing in an inline element in <body>, such as a clock: only the element, never the whole page', () => {
+        const clock = doc.createElement('span');
+        clock.textContent = '10:00';
+        doc.body.append(clock);
+        assert.equal(blockToReconvert(clock.firstChild!), clock);
+    });
     test('a comment: nothing', () => {
         assert.equal(blockToReconvert(doc.createComment('x')), null);
     });
@@ -108,6 +114,47 @@ describe('a long page is converted in parts', () => {
             convertElement(part, defaultOptions);
         }
         assert.equal(inParts.innerHTML, whole.innerHTML);
+    });
+    test('when splitting fails, the error is reported and the root is one part', () => {
+        const b = body('<div id="main"><p>3 ft wall</p><p id="bad">4 ft wall</p></div>');
+        Object.defineProperty(b.querySelector('#bad'), 'textContent', { get: () => { throw new Error('broken'); } });
+        const errors: unknown[] = [];
+        assert.deepEqual(conversionParts(b, 5, { onError: e => errors.push(e) }), [b]);
+        assert.equal(errors.length, 1);
+    });
+});
+
+describe('the queue of parts waiting to be converted', () => {
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(id => Object.assign(body('').ownerDocument.createElement('p'), { id }));
+    const drain = (queue: PartQueue) => {
+        const out: string[] = [];
+        for (let part = queue.take(); part !== undefined; part = queue.take()) {
+            out.push(part.id);
+        }
+        return out;
+    };
+    test('parts come out in the order they went in', () => {
+        const queue = new PartQueue();
+        queue.add([a!, b!]);
+        queue.add([c!]);
+        assert.deepEqual(drain(queue), ['a', 'b', 'c']);
+    });
+    test('a part already waiting is not added again, so a page that keeps changing never fills the queue', () => {
+        const queue = new PartQueue();
+        for (let i = 0; i < 100; i++) {
+            queue.add([a!, b!]);
+        }
+        assert.equal(queue.size, 2);
+        assert.deepEqual(drain(queue), ['a', 'b']);
+        queue.add([a!]); // taken, so it may wait again
+        assert.deepEqual(drain(queue), ['a']);
+    });
+    test('parts added first go before the parts still waiting: content the page adds is what the reader is looking at', () => {
+        const queue = new PartQueue();
+        queue.add([a!, b!]);
+        assert.equal(queue.take(), a);
+        queue.add([c!, d!, b!], true);
+        assert.deepEqual(drain(queue), ['c', 'd', 'b']);
     });
 });
 

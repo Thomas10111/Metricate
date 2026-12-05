@@ -85,7 +85,7 @@ function neighbourCells(block: Block): [string, string] {
  *  most maxChars of text: no value continues across a block boundary, so each part reads the same as within the
  *  whole. One inline element between blocks (Wikipedia's “Jump to content” link in <body>) is a block of its own and
  *  a part of its own. An element with text directly inside, or two inline elements in a row, stays whole. */
-export function conversionParts(root: Element, maxChars: number): Element[] {
+export function conversionParts(root: Element, maxChars: number, hooks: Pick<Hooks, 'onError'> = {}): Element[] {
     const parts: Element[] = [];
     const split = (el: Element) => {
         if ((el.textContent?.length ?? 0) <= maxChars) {
@@ -109,8 +109,45 @@ export function conversionParts(root: Element, maxChars: number): Element[] {
             split(child as Element);
         }
     };
-    split(root);
-    return parts;
+    try {
+        split(root);
+        return parts;
+    } catch (error) {
+        (hooks.onError ?? reportError)(error); // convert the root as a whole, as before parts existed
+        return [root];
+    }
+}
+
+/** Parts waiting to be converted, in order. A part already waiting is not added again, so a page that keeps
+ *  changing (a clock, a ticker) never makes the queue grow. */
+export class PartQueue {
+    #parts: Element[] = [];
+    #next = 0;
+    readonly #waiting = new Set<Element>();
+
+    get size(): number {
+        return this.#parts.length - this.#next;
+    }
+
+    /** Add parts at the end, or with first before the parts still waiting */
+    add(parts: Element[], first = false): void {
+        const fresh = parts.filter(part => !this.#waiting.has(part));
+        for (const part of fresh) {
+            this.#waiting.add(part);
+        }
+        this.#parts = first ? [...fresh, ...this.#parts.slice(this.#next)] : [...this.#parts.slice(this.#next), ...fresh];
+        this.#next = 0;
+    }
+
+    /** The next part, or undefined when none is waiting */
+    take(): Element | undefined {
+        const part = this.#parts[this.#next];
+        if (part !== undefined) {
+            this.#next++;
+            this.#waiting.delete(part);
+        }
+        return part;
+    }
 }
 
 /** Whether a node has text the reader would read: not only white space, and not only the content of excluded

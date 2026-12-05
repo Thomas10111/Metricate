@@ -159,6 +159,11 @@ describe('units and keywords', () => {
     }
 });
 
+test('words that are names of JavaScript object properties are plain words', () => {
+    const tokens = tokenize('the constructor toString valueOf hasOwnProperty __proto__ 5 ft');
+    assert.deepEqual(tokens.filter(t => t.kind === 'number' || t.kind === 'unit').map(t => [t.kind, t.text]), [['number', '5'], ['unit', 'ft']]);
+});
+
 test('a merged unit keeps its position and spelling', () => {
     const t = tokenize('212 degrees F').find(x => x.kind === 'unit')!;
     assert.deepEqual([t.text, t.span.start, t.span.end, t.spaceBefore], ['degrees F', 4, 13, true]);
