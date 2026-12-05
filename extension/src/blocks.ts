@@ -275,7 +275,7 @@ export function applyToBlock(block: Block, insertions: Insertion[]): void {
 function switchableValue(doc: Document, text: string, label: string): Element {
     const el = doc.createElement(valueTag);
     const labelAt = text.length - 1 - label.length; // the text ends with the label and the closing bracket
-    const badge = doc.createElement(labelTag) as HTMLElement;
+    const badge = doc.createElement(labelTag);
     badge.textContent = label;
     Object.assign(badge.style, {
         border: '1px solid currentColor', borderRadius: '0.3em', padding: '0 0.25em', fontSize: '0.8em', lineHeight: '1',
@@ -285,6 +285,6 @@ function switchableValue(doc: Document, text: string, label: string): Element {
     const other = us ? label.replace('US', 'UK') : label.replace('UK', 'US');
     el.setAttribute('data-system', us ? 'us' : 'imperial'); // the system this value assumed
     el.setAttribute('title', `Converted as ${label}. Click to use ${other}.`.replace(/ /g, ' '));
-    (el as HTMLElement).style.cursor = 'pointer';
+    el.style.cursor = 'pointer';
     return el;
 }

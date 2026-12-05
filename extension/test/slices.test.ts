@@ -15,12 +15,12 @@ test('a long page is converted in slices, top first, and completely', async () =
 
     const ps = window.document.querySelectorAll('p');
     // the first slice ran right away, and stopped long before the end of the page
-    assert.match(ps[0]!.textContent!, /6 ft \(1\.83/);
-    assert.doesNotMatch(ps[2999]!.textContent!, /\(1\.83/);
+    assert.match(ps[0]!.textContent, /6 ft \(1\.83/);
+    assert.doesNotMatch(ps[2999]!.textContent, /\(1\.83/);
 
-    for (let i = 0; i < 200 && !/\(1\.83/.test(ps[2999]!.textContent!); i++) {
+    for (let i = 0; i < 200 && !/\(1\.83/.test(ps[2999]!.textContent); i++) {
         await sleep(50);
     }
-    const done = [...ps].filter(p => /6 ft \(1\.83\s?m\) wall and 2 cups \(470\s?mL/.test(p.textContent!));
+    const done = [...ps].filter(p => /6 ft \(1\.83\s?m\) wall and 2 cups \(470\s?mL/.test(p.textContent));
     assert.equal(done.length, 3000);
 });

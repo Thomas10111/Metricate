@@ -133,7 +133,7 @@ function convertAny(q: Quantity, options: Options, exact: boolean): MetricValue 
             const lengthUnit = startUnit[length.unit] === 'cm' ? 'cm' : startUnit[length.unit] === 'km' ? 'km' : 'm';
             const factor = siSize(length.unit, options) / lengthSteps.find(s => s.unit === lengthUnit)!.size;
             const numbers = values.map(v => round(v.value * factor, v.sigFigs));
-            return { shape: q.shape, numbers, unit: `${lengthUnit}/${timeUnit[time.unit]}` };
+            return { shape: q.shape, numbers, unit: `${lengthUnit}/${timeUnit[time.unit]!}` };
         }
         case 'pressure': {
             const si = values.map(v => v.value * siProduct(q.unit, options) * gravity);

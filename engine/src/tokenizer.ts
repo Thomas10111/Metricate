@@ -330,7 +330,7 @@ function combineWordSequences(text: string, tokens: Token[]): Token[] {
             } else if (word === 'hundred' && w.spaceBefore && current > 0 && current < 100) {
                 current *= 100;
             } else if (scales[word] !== undefined && word !== 'hundred' && w.spaceBefore && current > 0) {
-                total += current * scales[word]!;
+                total += current * scales[word];
                 current = 0;
             } else if (word === 'and' && (current >= 100 || total > 0) && current % 100 === 0 && (wholeNumber(wordText(tokens[j + 1])) ?? 0) > 0) {
                 // five hundred and fifty; not “two and three feet”
@@ -366,23 +366,23 @@ function combineNumberWords(text: string, tokens: Token[]): Token[] {
             i += 2;
             continue;
         } else if (tens[word] !== undefined && hyphenated && digitWord(afterNextWord) !== undefined) {
-            merged.push(make(t, afterNext!, tens[word]! + digitWord(afterNextWord)!, 0)); // twenty-five
+            merged.push(make(t, afterNext!, tens[word] + digitWord(afterNextWord)!, 0)); // twenty-five
             i += 2;
         } else if (cardinals[word] !== undefined && hyphenated && fractionWords[afterNextWord] !== undefined) {
-            merged.push(make(t, afterNext!, cardinals[word]! * fractionWords[afterNextWord]!, 0)); // one-half, three-quarters
+            merged.push(make(t, afterNext!, cardinals[word] * fractionWords[afterNextWord], 0)); // one-half, three-quarters
             i += 2;
         } else if ((word === 'a' || word === 'an') && fractionWords[nextWord] !== undefined && !nextWord.endsWith('s')) {
-            merged.push(make(t, next!, fractionWords[nextWord]!, 0)); // a half, a quarter
+            merged.push(make(t, next!, fractionWords[nextWord], 0)); // a half, a quarter
             i += 1;
         } else if (whole !== undefined && fractionWords[nextWord] !== undefined) {
-            merged.push(make(t, next!, whole * fractionWords[nextWord]!, 0)); // three quarters
+            merged.push(make(t, next!, whole * fractionWords[nextWord], 0)); // three quarters
             i += 1;
         } else if (whole !== undefined) {
             merged.push(make(t, t, whole, 0)); // two
         } else if (word === 'half') {
             merged.push(make(t, t, 0.5, 0)); // half an inch
         } else if (t.kind === 'number' && t.number !== undefined && scales[nextWord] !== undefined && next!.spaceBefore) {
-            merged.push(make(t, next!, t.number.value * scales[nextWord]!, t.number.sigFigs)); // 332.5 million
+            merged.push(make(t, next!, t.number.value * scales[nextWord], t.number.sigFigs)); // 332.5 million
             i += 1;
         } else {
             merged.push(t);
@@ -443,7 +443,7 @@ function combineUnitPhrases(text: string, tokens: Token[]): Token[] {
             merged.push({ ...make(t, next!, 'unit'), unit: 'fluidOunce' }); // fluid ounces
             i += 1;
         } else if ((word === 'sq' || word === 'cu') && dotted) {
-            merged.push({ ...make(t, next!, 'keyword'), keyword: word === 'sq' ? 'square' : 'cubic' }); // sq. ft
+            merged.push({ ...make(t, next, 'keyword'), keyword: word === 'sq' ? 'square' : 'cubic' }); // sq. ft
             i += 1;
         } else if (t.text === '′' && next?.text === '′' && !next.spaceBefore) {
             merged.push({ ...make(t, next, 'unit'), unit: 'inch' }); // ′′ written for ″

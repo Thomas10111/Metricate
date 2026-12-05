@@ -201,7 +201,7 @@ npm install
 npm test            # engine and add-on tests
 npm run typecheck   # TypeScript type check
 npm run build       # bundle the content script into extension/dist/
-npm run lint        # build, then check the add-on with Mozilla's linter
+npm run lint        # ESLint, then build and check the add-on with Mozilla's linter
 ```
 
 ### Building from source

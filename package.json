@@ -9,16 +9,19 @@
     "test": "node --test \"engine/test/**/*.test.ts\" \"extension/test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "build": "esbuild extension/src/contentscript.ts --bundle --format=iife --target=firefox142 --outfile=extension/dist/contentscript.js",
-    "lint": "npm run build && web-ext lint --config web-ext-config.mjs",
+    "lint": "eslint . && npm run build && web-ext lint --config web-ext-config.mjs",
     "source": "git archive --format=zip --output web-ext-artifacts/metricate-source.zip HEAD",
-    "sign": "npm test && npm run typecheck && npm run build && web-ext sign --config web-ext-config.mjs"
+    "sign": "npm test && npm run typecheck && npm run lint && web-ext sign --config web-ext-config.mjs"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^24.0.0",
     "esbuild": "^0.25.0",
+    "eslint": "^9.39.5",
     "jsdom": "^31.0.1",
     "typescript": "^5.9.0",
+    "typescript-eslint": "^8.74.0",
     "web-ext": "^10.0.0"
   }
 }
