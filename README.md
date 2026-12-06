@@ -121,7 +121,7 @@ the sentence as it appears on the page and, if possible, the page's address.
 
 ## Development
 
-Status: version 1.0.0, submitted to addons.mozilla.org. The design is in
+Status: version 1.0.1, submitted to addons.mozilla.org. The design is in
 [docs/DESIGN.md](docs/DESIGN.md).
 
 Requires Node 23.6 or newer, which runs TypeScript directly.

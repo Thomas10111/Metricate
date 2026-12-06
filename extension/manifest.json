@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Metricate",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Adds metric values next to US customary and imperial units on web pages.",
   "homepage_url": "https://github.com/Thomas10111/Metricate",
   "icons": {
