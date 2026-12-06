@@ -44,7 +44,7 @@ metric, units, converter, imperial, recipes
 
 ## Screenshots
 
-In `docs/screenshots/`, 1280 pixels wide (the article 630 high, the product page 540, the recipes 695),
+In `docs/screenshots/`, 1280 pixels wide (the article 630 high, the product page 410, the recipes 695),
 taken in Firefox with Metricate on
 the demo pages next to them (text written for Metricate, no real site):
 

@@ -11,7 +11,7 @@ posts:
 
 and in product descriptions in online shops:
 
-<img src="docs/screenshots/2-product.png" width="640" alt="A product page with metric values next to pounds and ounces, inches and square feet">
+![A product page with metric values next to pounds and ounces, inches and square feet](docs/screenshots/2-product.png)
 
 - **The original stays.** The metric value goes in brackets after the
   measurement: "6 ft (1.83 m)", "350 °F (177 °C)", "a 450 sq ft (42 m²)
@@ -35,6 +35,8 @@ and in product descriptions in online shops:
 Length, area and mass are the same in both systems, so feet, pounds and
 acres need no decision. Volumes are not:
 
+<div align="center">
+
 | Unit | US | UK (imperial) | Difference |
 |---|---|---|---|
 | gallon | 3.785 L | 4.546 L | 20 % |
@@ -42,6 +44,8 @@ acres need no decision. Volumes are not:
 | cup | 237 mL | 284 mL | 20 % |
 | fluid ounce | 29.6 mL | 28.4 mL | 4 % |
 | mpg | 1 mpg = 0.425 km/L | 1 mpg = 0.354 km/L | 20 % |
+
+</div>
 
 All of these are far beyond the 1 % rounding limit, so a wrong guess gives
 a visibly wrong value. Metricate decides in this order:
@@ -65,9 +69,11 @@ a visibly wrong value. Metricate decides in this order:
    the page is in one system. Values that name their system in the text
    never switch. The click is not remembered after a reload.
 
-A recipe in cups: each cup gets a "US cups" badge.
+In a recipe in cups, each cup gets a "US cups" badge. Click a badge and the
+whole recipe switches to UK cups: "1 cup (237 mL)" becomes "1 cup (284 mL)".
+A click on a UK badge switches back.
 
-![A recipe with metric values and US cups badges next to cups, ounces and °F](docs/screenshots/3-recipe.png)
+![A recipe with US cups badges; a click on a badge switches every cup to UK cups](docs/screenshots/recipe-switch.gif)
 
 ## Known restrictions
 
