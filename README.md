@@ -7,12 +7,19 @@ units on web pages: "a 14- to 16-mile hike" becomes "a 14- to 16-mile
 Status: version 1.0.0, submitted to addons.mozilla.org. The design is in
 [docs/DESIGN.md](docs/DESIGN.md).
 
-![A recipe with metric values next to cups, ounces and °F](docs/screenshots/1-recipe.png)
-
 ## Using Metricate
 
 There is nothing to set up. Once installed, Metricate converts every page
 you open, including content that loads later as you scroll.
+
+It works wherever measurements appear, for example in articles and blog
+posts:
+
+![An article with metric values next to miles, feet, square feet, pounds and °F](docs/screenshots/1-article.png)
+
+and in product descriptions in online shops:
+
+![A product page with metric values next to pounds and ounces, inches and square feet](docs/screenshots/2-product.png)
 
 - **The original stays.** The metric value goes in brackets after the
   measurement: "6 ft (1.83 m)", "350 °F (177 °C)", "a 450 sq ft (42 m²)
@@ -148,6 +155,14 @@ a visibly wrong value. Metricate decides in this order:
    the page is in one system. Values that name their system in the text
    never switch. The click is not remembered after a reload.
 
+A recipe in cups: each cup gets a "US cups" badge.
+
+![A recipe with metric values and US cups badges next to cups, ounces and °F](docs/screenshots/3-recipe.png)
+
+After a click on a badge, the whole recipe is in UK cups.
+
+![The same recipe after a click on a badge, now with UK cups badges](docs/screenshots/4-recipe-uk.png)
+
 ### Decisions about the badge
 
 - **No menus, settings or instructions.** The add-on should explain itself;
@@ -223,37 +238,6 @@ the icons in `extension/icons/`) is used as it is.
 `npm run source` writes the source zip for the AMO upload to
 `web-ext-artifacts/metricate-source.zip`. It contains the last commit, so
 commit first.
-
-### Temporary install
-
-For a temporary install, open `about:debugging` in Firefox, choose
-**This Firefox**, then **Load Temporary Add-on**, and pick
-`extension/manifest.json` after `npm run build`.
-
-## Publishing on addons.mozilla.org
-
-1. Raise `version` in `extension/manifest.json` and `package.json`,
-   and commit.
-2. `npm run package` runs the tests, the type check and both linters, then
-   writes the add-on package to `web-ext-artifacts/metricate-<version>.zip`.
-3. `npm run source` writes the source zip.
-4. In the AMO developer hub, submit a new version "On this site", upload
-   the package, answer yes to the source code question and upload the source
-   zip. The listing text and the notes to the reviewer are in
-   [docs/AMO-LISTING.md](docs/AMO-LISTING.md).
-
-## Signing a test build
-
-Release Firefox keeps only add-ons signed by Mozilla. A test build is signed
-as an unlisted add-on with the same ID, `metricate@thomas10111`:
-
-1. Raise `version` in `extension/manifest.json` and `package.json`.
-   Mozilla signs each version only once.
-2. Set `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` (from
-   https://addons.mozilla.org/developers/addon/api/key/) in the shell, then
-   run `npm run sign`. The signed `.xpi` lands in `web-ext-artifacts/`.
-3. In `about:addons`, click the gear icon, choose
-   **Install Add-on From File**, and pick the `.xpi`.
 
 ## License
 

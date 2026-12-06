@@ -44,12 +44,14 @@ metric, units, converter, imperial, recipes
 
 ## Screenshots
 
-In `docs/screenshots/`, all 1280 × 800, taken in Firefox with Metricate on
+In `docs/screenshots/`, 1280 pixels wide (the product page 540 high, the others
+800), taken in Firefox with Metricate on
 the demo pages next to them (text written for Metricate, no real site):
 
-1. `1-recipe.png`: "A recipe in cups and °F, with the metric values next to them."
-2. `2-recipe-uk.png`: "One click on a badge switches the whole page between US and UK cups."
-3. `3-article.png`: "Distances, heights, temperatures, mpg and areas in an article."
+1. `1-article.png`: "Distances, heights, areas, weights and temperatures in an article."
+2. `2-product.png`: "Weight, size and area on a product page."
+3. `3-recipe.png`: "A recipe in cups and °F, with the metric values next to them."
+4. `4-recipe-uk.png`: "One click on a badge switches the whole page between US and UK cups."
 
 ## Other fields
 
