@@ -44,8 +44,8 @@ metric, units, converter, imperial, recipes
 
 ## Screenshots
 
-In `docs/screenshots/`, 1280 pixels wide (the product page 540 high, the others
-800), taken in Firefox with Metricate on
+In `docs/screenshots/`, 1280 pixels wide (the article 630 high, the product page 540, the recipes 695),
+taken in Firefox with Metricate on
 the demo pages next to them (text written for Metricate, no real site):
 
 1. `1-article.png`: "Distances, heights, areas, weights and temperatures in an article."

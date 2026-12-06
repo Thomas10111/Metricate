@@ -44,6 +44,42 @@ Front end: block reader, tokenizer, parser, context rules. Transformation:
 converter. Back end: formatter, inserter. Each stage is a pure function except
 the block reader and the inserter, so each can be tested on its own.
 
+Each stage in short:
+
+1. **Block reader** (`extension/src/blocks.ts`): joins the text nodes of one
+   paragraph, list item or table cell into one text, so "12" in a `<b>` and
+   "inches" in a link are read together. Code, input fields, editable text
+   and text marked as not to translate are skipped.
+2. **Tokenizer** (`engine/src/tokenizer.ts`): splits the text into tokens
+   such as number, unit, keyword ("to", "by", "square", "per"), word, dash,
+   slash and bracket. Numbers are read first in all their forms (1,000.5,
+   3½, 8+9⁄16, "two and a half"), then units ("ft", "sq. ft", "°F",
+   "fl oz"). Words that may or may not be units, like "in", "F" or "stone",
+   are marked as possible units.
+3. **Parser** (`engine/src/parser.ts`): finds every expression the tokens
+   could form, even overlapping ones: a single value, a range
+   ("3 to 5 ft"), a list, a size ("13-by-5-foot"), a pair ("5 ft 10 in").
+   Units are kept as terms with powers, so "ft²", "lb/in²" and "mph" all get
+   a dimension.
+4. **Context rules** (`engine/src/context.ts`): look at the words around
+   each expression and drop the ones that are not measurements: names
+   ("Boeing 747"), money, a metric value already given next to it, "in" as
+   a preposition ("born in 1948"), and similar. When a doubt is not
+   settled, nothing is converted.
+5. **Selection**: of the remaining expressions, the longest ones that do not
+   overlap win.
+6. **Converter and formatter** (`engine/src/converter.ts`,
+   `engine/src/formatter.ts`): convert to SI, pick a suitable metric unit
+   (mm, cm, m or km, and so on) and round so the error stays under 1 %,
+   keeping at least the precision of the original. Temperatures are rounded
+   to whole degrees; a temperature difference ("warmer by 5 °F") follows the
+   1 % rule. Where US and UK units differ, see
+   [US or UK](#us-or-uk).
+7. **Insertion**: the value goes in brackets right after the expression,
+   "6 ft (1.83 m)", but never inside a link or a superscript. A watcher
+   converts content that the page adds later. Converting a page twice
+   changes nothing, because the rules recognize the values already there.
+
 ## Internal representation
 
 Defined in [`engine/src/types.ts`](../engine/src/types.ts).
@@ -268,6 +304,41 @@ badge in a `<metricate-label>` (tags of their own, so page styles for span
 or abbr do not reach them). Switching removes these
 elements and converts their blocks again; values without a label stay and
 are recognized as metric values already given.
+
+#### Decisions about the badge
+
+- **No menus, settings or instructions.** The add-on should explain itself;
+  the badge is the only control.
+- **The badge names the unit that differs**: "US cups", "UK pint",
+  "US gallons", "US mpg". "US" alone left open what it refers to, and
+  "assumed US units" was longer than the value itself. "US cups" is a term
+  people know from recipes, and "UK cups" is its obvious counterpart.
+- **Singular for 1 and less**, plural otherwise: "1 cup" and "½ cup" give
+  "US cup", "2 cups" and "1½ cups" give "US cups". Units without a plural
+  stay as they are ("US fl oz", "US mpg").
+- **Full words** for pint, quart and gallon, even when the page abbreviates:
+  "5 gal" gives "US gallons", because the badge should be clear on its own.
+- **After the value, not before**: the value is what the reader came for,
+  and the badge is a note on how it was calculated. Every other inserted
+  value also starts with the number.
+- **A frame in the text colour**, because a frame reads as something to
+  click. A dotted underline was too subtle and disappears under a link's
+  own underline. The frame works in links, headings, small print and on
+  dark backgrounds.
+- **Page-wide switching**: most pages use one system throughout, so one
+  click should fix all values. Pages that mix systems, such as comparisons
+  and Wikipedia, usually name the system in the text.
+
+#### Signals that were considered and not used
+
+- **`<html lang="en-GB">`**: most sites, British ones included, only write
+  `lang="en"`. Of the UK sites checked, only the BBC set `en-GB`, and it is
+  already on a `.uk` domain.
+- **The browser's language**: it describes the reader, not the page.
+- **Clues in the text** such as "litre", "colour" or "£": too easily wrong,
+  since US pages quote British prices and Wikipedia mixes spellings.
+- **Metric cups** (250 mL, used in Australia, New Zealand and Canada) and
+  the Australian 20 mL tablespoon are not handled yet.
 
 ## Block reader
 

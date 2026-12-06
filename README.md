@@ -4,22 +4,14 @@ A Firefox add-on that adds metric values next to US customary and imperial
 units on web pages: "a 14- to 16-mile hike" becomes "a 14- to 16-mile
 (22.5 to 26 km) hike".
 
-Status: version 1.0.0, submitted to addons.mozilla.org. The design is in
-[docs/DESIGN.md](docs/DESIGN.md).
-
-## Using Metricate
-
-There is nothing to set up. Once installed, Metricate converts every page
-you open, including content that loads later as you scroll.
-
-It works wherever measurements appear, for example in articles and blog
+Metricate works wherever measurements appear, for example in articles and blog
 posts:
 
 ![An article with metric values next to miles, feet, square feet, pounds and °F](docs/screenshots/1-article.png)
 
 and in product descriptions in online shops:
 
-![A product page with metric values next to pounds and ounces, inches and square feet](docs/screenshots/2-product.png)
+<img src="docs/screenshots/2-product.png" width="640" alt="A product page with metric values next to pounds and ounces, inches and square feet">
 
 - **The original stays.** The metric value goes in brackets after the
   measurement: "6 ft (1.83 m)", "350 °F (177 °C)", "a 450 sq ft (42 m²)
@@ -34,91 +26,9 @@ and in product descriptions in online shops:
   pounds), code, input fields, text you are editing, and pages or passages
   in another language (by the page's `lang` attribute; pages that don't
   declare one are treated as English).
-- **US or UK.** Gallons, pints, quarts, cups, fluid ounces and mpg differ
-  by up to 20 % between the two. Metricate assumes US units, and UK units
-  on `.uk` sites (cups stay US). A small badge after the value shows the
-  assumption: "2 cups (470 mL `US cups`)". **Click the badge** to switch
-  the whole page to the other system. When the text names the system
-  ("3 US gallons"), there is no badge. The details are in
-  [US or UK units](#us-or-uk-units).
 - **Privacy.** Metricate has no settings, no account and no network
   access. It reads the text of the page in your browser and changes it
   there; nothing is stored or sent anywhere.
-
-### Known restrictions
-
-Metricate decides from the words around a value, not from the meaning of
-the sentence or the layout of the page. That is enough for most text, but
-not for these:
-
-- **Idioms and body parts:** "killed two birds with one stone" gets 6.4 kg,
-  and "put two feet on the summit" gets 61 cm.
-- **Product knowledge:** perfume is sold by the fluid ounce, so "EDP 1.7 oz"
-  is 50 mL, but Metricate shows 48 g.
-- **Labels in a separate element:** a weather page that shows "Pressure"
-  above "30.23 in" gets 76.78 cm; the same text in one line, "Pressure
-  30.23 in", is left alone.
-- **Unusual size formats:** IKEA's corner units, "53 1/2/53 1/2x11x93 1/4"",
-  get no metric value at all.
-- **Two brackets in a row:** in "1.043 pounds (473.1 g) (16.69 oz)",
-  Metricate adds grams to the ounces again, although the page already gives
-  them.
-- **Rates per area** are not converted yet: "200 pounds per acre" (about
-  224 kg/ha) or a fabric weight of "8 oz per square yard" (about 271 g/m²)
-  get no metric value. Pressure per square inch or foot is converted ("30 psi
-  (207 kPa)").
-- **Counts written with "x":** "a pack of 6 x 12 oz cans" is read as a size
-  and gets "(170 × 340 g)"; "3 x 20 lb" (three weights) the same way.
-- **A change and a temperature in one phrase:** "the high rose about 10 °F to
-  80 °F" gets "(−12 to 27 °C)"; the first part is a change of 5.6 °C.
-- **Teen numbers in words:** a paragraph whose only number is a word such as
-  "fifteen" or "thousand" ("a fifteen feet drop") is skipped.
-- **Pages in another language** are skipped, and pages that don't declare a
-  language are treated as English.
-
-Something converted wrongly, or a measurement missed? Please
-[open an issue](https://github.com/Thomas10111/Metricate/issues) with
-the sentence as it appears on the page and, if possible, the page's address.
-
-## How it works
-
-Metricate treats the job like a translation: the text is read into an
-internal representation of quantities, which is then written out again in
-metric units. No regular expression tries to match whole expressions.
-
-1. **Block reader** (`extension/src/blocks.ts`): joins the text nodes of one
-   paragraph, list item or table cell into one text, so "12" in a `<b>` and
-   "inches" in a link are read together. Code, input fields, editable text
-   and text marked as not to translate are skipped.
-2. **Tokenizer** (`engine/src/tokenizer.ts`): splits the text into tokens
-   such as number, unit, keyword ("to", "by", "square", "per"), word, dash,
-   slash and bracket. Numbers are read first in all their forms (1,000.5,
-   3½, 8+9⁄16, "two and a half"), then units ("ft", "sq. ft", "°F",
-   "fl oz"). Words that may or may not be units, like "in", "F" or "stone",
-   are marked as possible units.
-3. **Parser** (`engine/src/parser.ts`): finds every expression the tokens
-   could form, even overlapping ones: a single value, a range
-   ("3 to 5 ft"), a list, a size ("13-by-5-foot"), a pair ("5 ft 10 in").
-   Units are kept as terms with powers, so "ft²", "lb/in²" and "mph" all get
-   a dimension.
-4. **Context rules** (`engine/src/context.ts`): look at the words around
-   each expression and drop the ones that are not measurements: names
-   ("Boeing 747"), money, a metric value already given next to it, "in" as
-   a preposition ("born in 1948"), and similar. When a doubt is not
-   settled, nothing is converted.
-5. **Selection**: of the remaining expressions, the longest ones that do not
-   overlap win.
-6. **Converter and formatter** (`engine/src/converter.ts`,
-   `engine/src/formatter.ts`): convert to SI, pick a suitable metric unit
-   (mm, cm, m or km, and so on) and round so the error stays under 1 %,
-   keeping at least the precision of the original. Temperatures are rounded
-   to whole degrees; a temperature difference ("warmer by 5 °F") follows the
-   1 % rule. Where US and UK units differ, see
-   [US or UK units](#us-or-uk-units).
-7. **Insertion**: the value goes in brackets right after the expression,
-   "6 ft (1.83 m)", but never inside a link or a superscript. A watcher
-   converts content that the page adds later. Converting a page twice
-   changes nothing, because the rules recognize the values already there.
 
 ## US or UK units
 
@@ -159,44 +69,40 @@ A recipe in cups: each cup gets a "US cups" badge.
 
 ![A recipe with metric values and US cups badges next to cups, ounces and °F](docs/screenshots/3-recipe.png)
 
-After a click on a badge, the whole recipe is in UK cups.
+## Known restrictions
 
-![The same recipe after a click on a badge, now with UK cups badges](docs/screenshots/4-recipe-uk.png)
+Metricate decides from the words around a value, not from the meaning of
+the sentence or the layout of the page. That is enough for most text, but
+not for these:
 
-### Decisions about the badge
+- **Idioms and body parts:** "killed two birds with one stone" gets 6.4 kg,
+  and "put two feet on the summit" gets 61 cm.
+- **Product knowledge:** perfume is sold by the fluid ounce, so "EDP 1.7 oz"
+  is 50 mL, but Metricate shows 48 g.
+- **Labels in a separate element:** a weather page that shows "Pressure"
+  above "30.23 in" gets 76.78 cm; the same text in one line, "Pressure
+  30.23 in", is left alone.
+- **Unusual size formats:** IKEA's corner units, "53 1/2/53 1/2x11x93 1/4"",
+  get no metric value at all.
+- **Two brackets in a row:** in "1.043 pounds (473.1 g) (16.69 oz)",
+  Metricate adds grams to the ounces again, although the page already gives
+  them.
+- **Rates per area** are not converted yet: "200 pounds per acre" (about
+  224 kg/ha) or a fabric weight of "8 oz per square yard" (about 271 g/m²)
+  get no metric value. Pressure per square inch or foot is converted ("30 psi
+  (207 kPa)").
+- **Counts written with "x":** "a pack of 6 x 12 oz cans" is read as a size
+  and gets "(170 × 340 g)"; "3 x 20 lb" (three weights) the same way.
+- **A change and a temperature in one phrase:** "the high rose about 10 °F to
+  80 °F" gets "(−12 to 27 °C)"; the first part is a change of 5.6 °C.
+- **Teen numbers in words:** a paragraph whose only number is a word such as
+  "fifteen" or "thousand" ("a fifteen feet drop") is skipped.
+- **Pages in another language** are skipped, and pages that don't declare a
+  language are treated as English.
 
-- **No menus, settings or instructions.** The add-on should explain itself;
-  the badge is the only control.
-- **The badge names the unit that differs**: "US cups", "UK pint",
-  "US gallons", "US mpg". "US" alone left open what it refers to, and
-  "assumed US units" was longer than the value itself. "US cups" is a term
-  people know from recipes, and "UK cups" is its obvious counterpart.
-- **Singular for 1 and less**, plural otherwise: "1 cup" and "½ cup" give
-  "US cup", "2 cups" and "1½ cups" give "US cups". Units without a plural
-  stay as they are ("US fl oz", "US mpg").
-- **Full words** for pint, quart and gallon, even when the page abbreviates:
-  "5 gal" gives "US gallons", because the badge should be clear on its own.
-- **After the value, not before**: the value is what the reader came for,
-  and the badge is a note on how it was calculated. Every other inserted
-  value also starts with the number.
-- **A frame in the text colour**, because a frame reads as something to
-  click. A dotted underline was too subtle and disappears under a link's
-  own underline. The frame works in links, headings, small print and on
-  dark backgrounds.
-- **Page-wide switching**: most pages use one system throughout, so one
-  click should fix all values. Pages that mix systems, such as comparisons
-  and Wikipedia, usually name the system in the text.
-
-### Signals that were considered and not used
-
-- **`<html lang="en-GB">`**: most sites, British ones included, only write
-  `lang="en"`. Of the UK sites checked, only the BBC set `en-GB`, and it is
-  already on a `.uk` domain.
-- **The browser's language**: it describes the reader, not the page.
-- **Clues in the text** such as "litre", "colour" or "£": too easily wrong,
-  since US pages quote British prices and Wikipedia mixes spellings.
-- **Metric cups** (250 mL, used in Australia, New Zealand and Canada) and
-  the Australian 20 mL tablespoon are not handled yet.
+Something converted wrongly, or a measurement missed? Please
+[open an issue](https://github.com/Thomas10111/Metricate/issues) with
+the sentence as it appears on the page and, if possible, the page's address.
 
 ## Layout
 
@@ -208,6 +114,9 @@ After a click on a badge, the whole recipe is in UK cups.
   the screenshots with their demo pages.
 
 ## Development
+
+Status: version 1.0.0, submitted to addons.mozilla.org. The design is in
+[docs/DESIGN.md](docs/DESIGN.md).
 
 Requires Node 23.6 or newer, which runs TypeScript directly.
 
