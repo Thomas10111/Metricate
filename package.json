@@ -6,12 +6,13 @@
   "description": "Adds metric values next to US customary and imperial units on web pages",
   "type": "module",
   "scripts": {
-    "test": "node --test \"engine/test/**/*.test.ts\" \"extension/test/**/*.test.ts\"",
+    "test": "node --test \"engine/test/**/*.test.ts\" \"extension/test/**/*.test.ts\" \"scripts/test/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
     "build": "esbuild extension/src/contentscript.ts --bundle --format=iife --target=firefox142 --outfile=extension/dist/contentscript.js",
     "lint": "eslint . && npm run build && web-ext lint --config web-ext-config.mjs",
     "source": "git archive --format=zip --output web-ext-artifacts/metricate-source.zip HEAD",
     "package": "npm test && npm run typecheck && npm run lint && web-ext build --config web-ext-config.mjs --overwrite-dest",
+    "package:chromium": "npm test && npm run typecheck && npm run lint && node scripts/package-chromium.ts",
     "sign": "npm test && npm run typecheck && npm run lint && web-ext sign --config web-ext-config.mjs"
   },
   "devDependencies": {

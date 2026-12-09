@@ -154,6 +154,15 @@ the icons in `extension/icons/`) is used as it is.
 `web-ext-artifacts/metricate-source.zip`. It contains the last commit, so
 commit first.
 
+### Chrome
+
+`npm run package:chromium` runs the same checks and writes the Chrome
+package to `web-ext-artifacts/metricate-chromium-<version>.zip`, and the
+same files unpacked to `web-ext-artifacts/metricate-chromium/` for "Load
+unpacked" in `chrome://extensions`. It has the same content script, bundled
+for Chrome 120 and newer, and the manifest without the Firefox settings
+(`scripts/package-chromium.ts`).
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

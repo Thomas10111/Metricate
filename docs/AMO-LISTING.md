@@ -37,7 +37,8 @@ Metricate is open source under the MIT license.
 
 ## Categories
 
-Firefox: Language Support, Other (pick Language Support alone if only one fits).
+Firefox: Language Support, Shopping (AMO allows up to 3 and has no
+"Other"; Privacy & Security is meant for tracker blockers and similar tools).
 
 ## Tags
 
