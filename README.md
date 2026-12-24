@@ -1,11 +1,12 @@
 # Metricate
 
-A Firefox add-on that adds metric values next to US customary and imperial
-units on web pages: "a 14- to 16-mile hike" becomes "a 14- to 16-mile
-(22.5 to 26 km) hike".
+A browser add-on for Firefox and Chrome that adds metric values next to US
+customary and imperial units on web pages: "a 14- to 16-mile hike" becomes
+"a 14- to 16-mile (22.5 to 26 km) hike".
 
-**Install for Chrome:** [Metricate on the Chrome Web Store](https://chromewebstore.google.com/detail/metricate/ckpadkifjjpbldnemfimkphnbomobpmm).
-The Firefox version is waiting for review on addons.mozilla.org.
+**Install:**
+[Firefox](https://addons.mozilla.org/firefox/addon/metricate/) (desktop and Android) ·
+[Chrome](https://chromewebstore.google.com/detail/metricate/ckpadkifjjpbldnemfimkphnbomobpmm)
 
 Metricate works wherever measurements appear, for example in articles and blog
 posts:
