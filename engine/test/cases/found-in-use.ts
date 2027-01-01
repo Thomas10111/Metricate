@@ -70,6 +70,7 @@ export const metricFirst: Case[] = [
 export const idioms: Case[] = [
     none('that one change killed both birds with one stone', { ...seriousEats, limitation: 'an idiom: “one stone” is not 6.4 kg' }),
     none('the first person to put two feet on the summit', { ...everest, limitation: 'feet as a body part' }),
+    none('a fine of 500 pounds', { limitation: 'pounds sterling with no £ sign and no other currency after them' }),
 ];
 
 export const foundInUse: Case[] = [
@@ -118,4 +119,16 @@ export const foundInUse: Case[] = [
     none('2.1Imperial pint', { ...pint, note: 'a section number in Wikipedia’s table of contents, hidden on the page' }),
     none('2.2US liquid pint', pint),
     one('2 imperial pints', 'imperial pints', 1.1365225, 'L', { note: 'with a space, it is a qualifier' }),
+
+    // pounds sterling without a £ sign: the bracket after gives the amount in another currency
+    none('Retailers who sell tobacco products to underage consumers may face immediate fines from local trading standards officers of 100 to 200 pounds (around $130 to $260), or possible prosecution.', {
+        source: 'nytimes.com, UK smoking ban, 2026-12-31', note: 'a range of pounds with a dollar conversion in brackets',
+    }),
+    none('a fine of 500 pounds (about US$650)', { note: '“US” glued to the dollar sign' }),
+    none('he was fined 50 pounds ($65) for it', { note: 'no word between the bracket and the currency sign' }),
+    none('tickets cost 20 pounds (25 euros)', { note: 'the currency as a word after the number' }),
+    none('a bonus of 3 million pounds (4 million dollars)', { note: 'a number word between the number and the currency' }),
+    one('the bag weighs 5 pounds (a heavy load)', '5 pounds', 2.26796, 'kg', { note: 'a bracket without money' }),
+    one('5 pounds (2 bags)', '5 pounds', 2.26796, 'kg', { note: 'a number in the bracket, but no currency' }),
+    one('a 100 ft ($50) fence', '100 ft', 30.48, 'm', { note: 'only pounds can be money: a price after feet is the price of the fence' }),
 ];

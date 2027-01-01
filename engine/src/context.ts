@@ -10,7 +10,7 @@
 // whose doubts are not all settled is dropped: when in doubt, convert nothing.
 
 import {
-    approximateWords, differenceAfter, differenceBefore, differenceFillers, differenceNouns, differenceVerbs, dimensionWords,
+    approximateWords, currencyWords, differenceAfter, differenceBefore, differenceFillers, differenceNouns, differenceVerbs, dimensionWords,
     elisionWords, energyUnitWords, functionWords, harmfulJoinedWords, metricWords, ovenWords, pressureWords, wordsBeforeBracket,
 } from './context-words.ts';
 import { afterSizeSeparator } from './parser.ts';
@@ -66,6 +66,28 @@ const currencyBeforeNumber: Rule = {
     name: 'currency before the number',
     apply(q, tokens) {
         return tokens[firstValueIndex(q) - 1]?.kind === 'currency' ? null : q;
+    },
+};
+
+/** 100 to 200 pounds (around $130 to $260), 50 pounds ($65), 20 pounds (25 euros): pounds sterling, converted to
+ *  another currency in the bracket after. Only pounds: in “a 100 ft ($50) fence” the price belongs to the fence. */
+const poundsAsMoney: Rule = {
+    name: 'pounds as money',
+    apply(q, tokens) {
+        if (q.unit.length !== 1 || q.unit[0]!.unit !== 'pound' || tokens[q.tokens.last + 1]?.kind !== 'open') {
+            return q;
+        }
+        let k = q.tokens.last + 2;
+        while (approximateWords.has(lower(tokens[k])) || ['~', '≈', '.'].includes(tokens[k]?.text ?? '')) {
+            k++;
+        }
+        // US$650: the country glued to the sign
+        if (lower(tokens[k]) === 'us' && tokens[k + 1]?.kind === 'currency' && glued(tokens[k + 1])) {
+            k++;
+        }
+        const sign = tokens[k]?.kind === 'currency';
+        const word = tokens[k]?.kind === 'number' && currencyWords.has(lower(tokens[k + 1]));
+        return sign || word ? rejectExpression : q;
     },
 };
 
@@ -523,7 +545,7 @@ const freeThrows: Rule = {
 };
 
 const rules: Rule[] = [
-    nameBeforeNumber, currencyBeforeNumber, arcminutes, metricAlreadyGiven, temperatureDifference,
+    nameBeforeNumber, currencyBeforeNumber, poundsAsMoney, arcminutes, metricAlreadyGiven, temperatureDifference,
     quoteAsUnit, possibleUnitEvidence, joinedWord, multipliedUnit, signWord, sizeTail, freeThrows,
 ];
 

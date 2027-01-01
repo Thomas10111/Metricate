@@ -17,6 +17,10 @@ const byRule: [rule: string, text: string, expected: string][] = [
     ['currency before the number', 'rates of $5 per foot', 'rates of $5 per foot'],
     ['currency before the number', 'a $5 bag of 2 lbs', `a $5 bag of 2 lbs (910${NBSP}g)`],
 
+    ['pounds as money', 'fines of 100 to 200 pounds (around $130 to $260)', 'fines of 100 to 200 pounds (around $130 to $260)'],
+    ['pounds as money', 'tickets cost 20 pounds (25 euros)', 'tickets cost 20 pounds (25 euros)'],
+    ['pounds as money', 'the bag weighs 5 pounds (a heavy load)', `the bag weighs 5 pounds (2.27${NBSP}kg) (a heavy load)`],
+
     ['arcminutes', 'parallel 54°40′ north', 'parallel 54°40′ north'],
     ['arcminutes', 'a 40′ yacht', `a 40′ (12.2${NBSP}m) yacht`],
 

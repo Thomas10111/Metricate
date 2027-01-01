@@ -87,6 +87,11 @@ not for these:
 
 - **Idioms and body parts:** "killed two birds with one stone" gets 6.4 kg,
   and "put two feet on the summit" gets 61 cm.
+- **Pounds as money:** in Britain, "pounds" is also the currency. Metricate
+  leaves the amount alone when a currency sign comes before it ("£500") or
+  the page converts it to another currency right after it ("100 to 200
+  pounds (around $130 to $260)"). Without either, as in "a fine of 500
+  pounds", it adds 227 kg.
 - **Product knowledge:** perfume is sold by the fluid ounce, so "EDP 1.7 oz"
   is 50 mL, but Metricate shows 48 g.
 - **Labels in a separate element:** a weather page that shows "Pressure"

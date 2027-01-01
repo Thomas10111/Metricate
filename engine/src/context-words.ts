@@ -48,6 +48,9 @@ export const differenceAfter = new Set([
 /** Words between a bracket and a metric value already given: (about 1,385 kilometers) */
 export const approximateWords = new Set(['or', 'about', 'approx', 'approximately', 'around', 'ca', 'c', 'circa', 'roughly', 'nearly', 'some', 'over', 'under']);
 
+/** Currencies written as a word after the amount: (25 euros), (4 million dollars), (650 USD) */
+export const currencyWords = new Set(['dollar', 'dollars', 'euro', 'euros', 'usd', 'eur', 'cents']);
+
 /** Metric units, as written after a number the page already gives: (0.79 m), (48km/h), (100 Celsius) */
 export const metricWords = new Set([
     'mm', 'cm', 'm', 'km', 'mg', 'g', 'kg', 't', 'ml', 'cl', 'dl', 'l', 'ha',
