@@ -71,6 +71,10 @@ export const idioms: Case[] = [
     none('that one change killed both birds with one stone', { ...seriousEats, limitation: 'an idiom: “one stone” is not 6.4 kg' }),
     none('the first person to put two feet on the summit', { ...everest, limitation: 'feet as a body part' }),
     none('a fine of 500 pounds', { limitation: 'pounds sterling with no £ sign and no other currency after them' }),
+    none('Retailers who sell tobacco products to underage consumers may face immediate fines from local trading standards officers of 100 to 200 pounds, or possible prosecution.', {
+        source: 'nytimes.com, UK smoking ban, 2026-12-31, without the dollar amounts in brackets',
+        limitation: 'pounds sterling without a £ sign or a currency in brackets after them: only the sentence (“fines”) says it is money',
+    }),
 ];
 
 export const foundInUse: Case[] = [
