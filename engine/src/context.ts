@@ -70,11 +70,13 @@ const currencyBeforeNumber: Rule = {
 };
 
 /** 100 to 200 pounds (around $130 to $260), 50 pounds ($65), 20 pounds (25 euros): pounds sterling, converted to
- *  another currency in the bracket after. Only pounds: in “a 100 ft ($50) fence” the price belongs to the fence. */
+ *  another currency in the bracket after. Only the word pound: in “a 100 ft ($50) fence” and “Dog food, 30 lbs ($45)”
+ *  the price belongs to the thing measured, and money in pounds is never written lb. */
 const poundsAsMoney: Rule = {
     name: 'pounds as money',
     apply(q, tokens) {
-        if (q.unit.length !== 1 || q.unit[0]!.unit !== 'pound' || tokens[q.tokens.last + 1]?.kind !== 'open') {
+        const writtenOut = /^pounds?$/.test(lower(tokens[q.tokens.last]));
+        if (q.unit.length !== 1 || q.unit[0]!.unit !== 'pound' || !writtenOut || tokens[q.tokens.last + 1]?.kind !== 'open') {
             return q;
         }
         let k = q.tokens.last + 2;

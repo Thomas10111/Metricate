@@ -135,4 +135,6 @@ export const foundInUse: Case[] = [
     one('the bag weighs 5 pounds (a heavy load)', '5 pounds', 2.26796, 'kg', { note: 'a bracket without money' }),
     one('5 pounds (2 bags)', '5 pounds', 2.26796, 'kg', { note: 'a number in the bracket, but no currency' }),
     one('a 100 ft ($50) fence', '100 ft', 30.48, 'm', { note: 'only pounds can be money: a price after feet is the price of the fence' }),
+    one('Dog food, 30 lbs ($45)', '30 lbs', 13.6077711, 'kg', { note: 'money in pounds is never written lb: the price of the bag on a US shop page' }),
+    one('Charcoal briquets, 16 lb (around $20)', '16 lb', 7.25747792, 'kg', { note: 'lb without s, and “around” before the price' }),
 ];
